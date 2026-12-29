@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Set up this phone</h1>
+<p id="bad" class="error" hidden>This link has no pairing code. Open the QR code from the AppDrop server page again.</p>
+<section>
+  <h2>1. Install AppDrop</h2>
+  {% if has_app %}
+  <p>Android asks you to allow installs from your browser. Skip this if you already have the app.</p>
+  <a class="button" href="/app.apk">Download the app</a>
+  {% else %}
+  <p>The app is not on this server yet. Upload it from the server page, then reload.</p>
+  {% endif %}
+</section>
+<section>
+  <h2>2. Pair</h2>
+  <p>Come back here after installing. You only do this once.</p>
+  <a class="button" id="open">Pair this phone</a>
+</section>
+<script>
+  const code = location.hash.slice(1);
+  if (code) document.getElementById('open').href =
+    'appdrop://pair?server=' + encodeURIComponent({{ public_url|tojson }}) + '&code=' + encodeURIComponent(code);
+  else document.getElementById('bad').hidden = false;
+</script>
+{% endblock %}

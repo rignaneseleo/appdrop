@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>AppDrop</h1>
+<p id="error" class="error" role="alert" hidden></p>
+<section id="login">
+  <h2>Sign in</h2>
+  <p>Use the ADMIN_TOKEN set on the server.</p>
+  <form id="login-form"><input id="token" type="password" aria-label="Admin token" autocomplete="current-password" required><button>Sign in</button></form>
+</section>
+<div id="app" hidden>
+  <section>
+    <h2>Android app</h2>
+    <p id="app-state"></p>
+    <input id="apk" type="file" accept=".apk" aria-label="AppDrop APK">
+  </section>
+  <section>
+    <h2>Phone</h2>
+    <p id="phone" role="status"></p>
+    <div id="pairing" hidden><div class="qr" id="qr"></div><p>Scan it with the phone's camera within 15 minutes, or open this link on the phone:</p><pre id="pair-url"></pre></div>
+    <button id="pair">Pair a phone</button>
+  </section>
+  <section>
+    <h2>Agents</h2>
+    <p>One token for each machine or agent, so you can revoke them one by one.</p>
+    <ul id="agents"></ul>
+    <form id="agent-form"><input id="agent-name" aria-label="Agent name" placeholder="Claude on my VPS" maxlength="60" required><button>Add agent</button></form>
+    <div id="created" hidden>
+      <p style="margin-top:20px">Run this once on the agent's machine. The token is shown only now.</p>
+      <pre id="command"></pre>
+      <p>Then add this to its CLAUDE.md, so it delivers every build by itself:</p>
+      <pre>After building an Android app I should try, deliver it with the appdrop MCP server: call deploy_apk, run the command it returns, then call get_deploy_status. Keep the same signing key for each app and never lower versionCode.</pre>
+      <p>Without MCP, any script can use curl:</p>
+      <pre id="curl"></pre>
+    </div>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const base = {{ public_url|tojson }};
+let token = sessionStorage.getItem('admin') || '';
+const fail = e => { $('error').textContent = e ? e.message : ''; $('error').hidden = !e; };
+async function api(method, path, body) {
+  const form = body instanceof FormData;
+  const r = await fetch('/api/admin/' + path, { method, headers: { Authorization: 'Bearer ' + token, ...(body && !form ? { 'Content-Type': 'application/json' } : {}) }, body: form ? body : body && JSON.stringify(body) });
+  if (r.status === 401) { sessionStorage.removeItem('admin'); $('app').hidden = true; $('login').hidden = false; }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'Request failed (' + r.status + ')');
+  return r.status === 204 ? null : r.json();
+}
+const when = t => t ? new Date(t).toLocaleString() : 'never';
+let pairingFrom; // device id when the QR code appeared, undefined while there is no QR code
+function showPhone(s) {
+  const seen = d => d.last_seen_at ? 'last seen ' + when(d.last_seen_at) : 'just paired';
+  const text = (s.device ? `${s.device.name} (Android API ${s.device.sdk}), ${seen(s.device)}. Pairing another phone replaces it.` : 'No phone paired.') + (s.push ? '' : ' Push is off: the phone checks every 15 minutes, or when you open the app.');
+  if ($('phone').textContent !== text) $('phone').textContent = text;
+  if (pairingFrom !== undefined && s.device && s.device.id !== pairingFrom) { $('pairing').hidden = true; pairingFrom = undefined; }
+}
+// Only the phone section: redrawing the agents would reset a half-confirmed Revoke.
+async function poll() {
+  if (document.hidden || $('app').hidden) return;
+  try { showPhone(await api('GET', 'state')); } catch { /* offline or restarting: the next poll retries */ }
+}
+setInterval(poll, 3000);
+document.addEventListener('visibilitychange', poll);
+async function refresh() {
+  const s = await api('GET', 'state');
+  $('login').hidden = true; $('app').hidden = false;
+  $('app-state').textContent = s.has_app ? 'Uploaded. Choose a file to replace it.' : 'Choose the AppDrop APK, so the phone can download it from here.';
+  showPhone(s);
+  $('agents').replaceChildren(...s.agents.map(a => {
+    const li = document.createElement('li'), span = document.createElement('span'), b = document.createElement('button');
+    span.textContent = `${a.name}, last used ${when(a.last_used_at)}`;
+    b.textContent = 'Revoke'; b.className = 'plain'; b.setAttribute('aria-label', 'Revoke ' + a.name);
+    b.onclick = run(async () => { if (b.dataset.sure) { await api('DELETE', 'agents/' + a.id); await refresh(); } else { b.dataset.sure = 1; b.textContent = 'Tap again to revoke'; } });
+    li.append(span, b); return li;
+  }));
+}
+const run = fn => async e => { e?.preventDefault?.(); fail(); try { await fn(e); } catch (x) { fail(x); } };
+$('login-form').onsubmit = run(async () => { token = $('token').value.trim(); await refresh(); sessionStorage.setItem('admin', token); });
+$('pair').onclick = run(async () => { const p = await api('POST', 'pairing'); pairingFrom = (await api('GET', 'state')).device?.id ?? null; $('qr').innerHTML = p.qr_svg; $('pair-url').textContent = p.url; $('pairing').hidden = false; });
+$('apk').onchange = run(async () => { const f = new FormData(); f.append('apk', $('apk').files[0]); $('app-state').textContent = 'Uploading…'; await api('POST', 'app', f); await refresh(); });
+$('agent-form').onsubmit = run(async () => {
+  const a = await api('POST', 'agents', { name: $('agent-name').value });
+  $('command').textContent = `claude mcp add --scope user --transport http appdrop ${base}/mcp/ --header "Authorization: Bearer ${a.token}"`;
+  $('curl').textContent = `curl -sS -H "Authorization: Bearer ${a.token}" -F apk=@app-release.apk -F note="What changed" ${base}/api/releases`;
+  $('created').hidden = false; $('agent-form').reset(); await refresh();
+});
+if (token) run(refresh)();
+</script>
+{% endblock %}
