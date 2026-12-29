@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'history.dart';
@@ -46,7 +48,7 @@ class HomePage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
             if (phone.error != null)
-              _Setup(
+              SetupPanel(
                 icon: 'alert_triangle',
                 title: 'Not up to date',
                 text: phone.error!,
@@ -54,7 +56,7 @@ class HomePage extends StatelessWidget {
                 onTap: phone.refresh,
               ),
             if (!state.canInstall)
-              _Setup(
+              SetupPanel(
                 icon: 'shield_tick',
                 title: 'Allow installs from AppDrop',
                 text: 'Android needs this once. You still approve every new app.',
@@ -62,7 +64,7 @@ class HomePage extends StatelessWidget {
                 onTap: phone.allowInstalls,
               ),
             if (!state.canNotify)
-              _Setup(
+              SetupPanel(
                 icon: 'bell',
                 title: 'Turn on notifications',
                 text: 'Without them you only see new builds when you open this app.',
@@ -73,68 +75,12 @@ class HomePage extends StatelessWidget {
             for (final r in waiting) _Waiting(phone: phone, release: r),
             if (apps.isNotEmpty) const Heading('Apps'),
             for (final r in apps) _App(phone: phone, release: r),
-            if (phone.loaded && waiting.isEmpty && apps.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 72, 24, 0),
-                child: Column(
-                  children: [
-                    UIcon('package', size: 40, color: context.colors.onSurfaceVariant),
-                    const SizedBox(height: 16),
-                    Text('No builds yet', style: context.title),
-                    const SizedBox(height: 6),
-                    Text(
-                      phone.agents.isEmpty
-                          ? 'Add an agent on your server page, then ask it to deploy an app.'
-                          : 'Ask your agent to build an app and deploy it here.',
-                      style: context.muted,
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
+            if (phone.loaded && waiting.isEmpty && apps.isEmpty) _NoBuilds(phone: phone),
           ],
         ),
       ),
     );
   }
-}
-
-class _Setup extends StatelessWidget {
-  const _Setup({
-    required this.icon,
-    required this.title,
-    required this.text,
-    required this.action,
-    required this.onTap,
-  });
-  final String icon;
-  final String title;
-  final String text;
-  final String action;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Panel(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        UIcon(icon, color: context.colors.primary),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: context.title),
-              const SizedBox(height: 2),
-              Text(text, style: context.muted),
-              const SizedBox(height: 10),
-              FilledButton(onPressed: onTap, child: Text(action)),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 class _Waiting extends StatelessWidget {
@@ -258,3 +204,50 @@ String failureText(Release r) => switch (r.errorCode) {
     'Android blocks apps from unregistered developers. Allow them in Developer options, under "Apps from unverified developers".',
   _ => r.error ?? 'Android did not say why.',
 };
+
+class _NoBuilds extends StatefulWidget {
+  const _NoBuilds({required this.phone});
+  final Phone phone;
+
+  @override
+  State<_NoBuilds> createState() => _NoBuildsState();
+}
+
+/// The test app follows the setup within seconds, so look for it even if no push arrives.
+class _NoBuildsState extends State<_NoBuilds> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) widget.phone.refresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 72, 24, 0),
+    child: Column(
+      children: [
+        UIcon('package', size: 40, color: context.colors.onSurfaceVariant),
+        const SizedBox(height: 16),
+        Text('No builds yet', style: context.title),
+        const SizedBox(height: 6),
+        Text(
+          widget.phone.agents.isEmpty
+              ? 'Add an agent on your server page, then ask it to deploy an app.'
+              : 'Ask your agent to build an app and deploy it here.',
+          style: context.muted,
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ),
+  );
+}

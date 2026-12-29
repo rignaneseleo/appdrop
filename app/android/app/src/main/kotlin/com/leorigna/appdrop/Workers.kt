@@ -27,7 +27,12 @@ object Sync {
         val api = Api(store)
         flushReports(store, api)
         val state = api.sync(store.fcmToken)
-        state.optJSONObject("firebase").let { if (it?.toString() != store.firebase?.toString()) store.firebase = it }
+        state.optJSONObject("firebase").let {
+            if (it?.toString() != store.firebase?.toString()) {
+                store.firebase = it
+                Push.start(context)
+            }
+        }
         val installer = Installer(context)
         val releases = state.getJSONArray("releases")
         for (i in 0 until releases.length()) {

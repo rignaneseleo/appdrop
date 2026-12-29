@@ -21,6 +21,11 @@ class Store(context: Context) {
         get() = prefs.getString("fcm_token", null)
         set(value) = prefs.edit { putString("fcm_token", value) }
 
+    /** The code this phone shows until a server answers: code, secret, until. */
+    var connect: JSONObject?
+        get() = prefs.getString("connect", null)?.let(::JSONObject)
+        set(value) = prefs.edit(commit = true) { putString("connect", value?.toString()) }
+
     fun savePairing(server: String, token: String, firebase: JSONObject?) = prefs.edit(commit = true) {
         clear()
         putString("server", server)

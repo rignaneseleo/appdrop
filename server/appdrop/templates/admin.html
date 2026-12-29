@@ -17,7 +17,9 @@
     <h2>Phone</h2>
     <p id="phone" role="status"></p>
     <div id="pairing" hidden><div class="qr" id="qr"></div><p>Scan it with the phone's camera within 15 minutes, or open this link on the phone:</p><pre id="pair-url"></pre></div>
-    <button id="pair">Pair a phone</button>
+    <form id="code-form"><input id="code" aria-label="Phone code" placeholder="Code on the phone, like K7PM-42MX" maxlength="20" autocomplete="off" required><button>Connect</button></form>
+    <p id="asked" hidden></p>
+    <button id="pair" class="plain">Use a QR code instead</button>
   </section>
   <section>
     <h2>Agents</h2>
@@ -64,7 +66,7 @@ document.addEventListener('visibilitychange', poll);
 async function refresh() {
   const s = await api('GET', 'state');
   $('login').hidden = true; $('app').hidden = false;
-  $('app-state').textContent = s.has_app ? 'Uploaded. Choose a file to replace it.' : 'Choose the AppDrop APK, so the phone can download it from here.';
+  $('app-state').textContent = s.has_app ? 'Uploaded. Choose a file to replace it.' : 'Phones download the published app from GitHub. To offer your own build, choose its APK.';
   showPhone(s);
   $('agents').replaceChildren(...s.agents.map(a => {
     const li = document.createElement('li'), span = document.createElement('span'), b = document.createElement('button');
@@ -77,6 +79,7 @@ async function refresh() {
 const run = fn => async e => { e?.preventDefault?.(); fail(); try { await fn(e); } catch (x) { fail(x); } };
 $('login-form').onsubmit = run(async () => { token = $('token').value.trim(); await refresh(); sessionStorage.setItem('admin', token); });
 $('pair').onclick = run(async () => { const p = await api('POST', 'pairing'); pairingFrom = (await api('GET', 'state')).device?.id ?? null; $('qr').innerHTML = p.qr_svg; $('pair-url').textContent = p.url; $('pairing').hidden = false; });
+$('code-form').onsubmit = run(async () => { const r = await api('POST', 'connect', { code: $('code').value }); $('asked').textContent = `Tap Connect on ${r.phone}.`; $('asked').hidden = false; $('code-form').reset(); });
 $('apk').onchange = run(async () => { const f = new FormData(); f.append('apk', $('apk').files[0]); $('app-state').textContent = 'Uploading…'; await api('POST', 'app', f); await refresh(); });
 $('agent-form').onsubmit = run(async () => {
   const a = await api('POST', 'agents', { name: $('agent-name').value });

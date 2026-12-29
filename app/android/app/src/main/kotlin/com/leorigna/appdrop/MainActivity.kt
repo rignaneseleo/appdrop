@@ -2,6 +2,7 @@ package com.leorigna.appdrop
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.net.Uri
@@ -28,7 +29,7 @@ class MainActivity : FlutterActivity() {
     private val store by lazy { Store(applicationContext) }
     private val installer by lazy { Installer(applicationContext) }
     private var resumed = false
-    private var pairLink: String? = null
+    @Volatile private var pairLink: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -68,6 +69,11 @@ class MainActivity : FlutterActivity() {
             "state" -> result.success(state())
             "takePairLink" -> result.success(pairLink.also { pairLink = null })
             "pair" -> background(result) { pair(call.argument("server")!!, call.argument("code")!!) }
+            "connectCode" -> background(result) { Connect.code(applicationContext) }
+            "checkOffer" -> background(result) {
+                Connect.offer(applicationContext)?.also { pairLink = it.toString() } != null
+            }
+            "declineOffer" -> background(result) { store.connect = null }
             "unpair" -> background(result) {
                 // The phone forgets the server even when the server cannot be reached.
                 runCatching { Api(store).unpair() }
@@ -102,6 +108,12 @@ class MainActivity : FlutterActivity() {
                 packageManager.getLaunchIntentForPackage(call.argument("package")!!)?.let(::startActivity)
                 result.success(null)
             }
+            "browse" -> try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument("url"))))
+                result.success(null)
+            } catch (e: ActivityNotFoundException) {
+                result.error("no_browser", "No app on this phone can open the link.", null)
+            }
             "uninstall" -> {
                 startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:" + call.argument("package"))))
                 result.success(null)
@@ -129,6 +141,7 @@ class MainActivity : FlutterActivity() {
     private fun pair(server: String, code: String) {
         val answer = Api(server, null).pair(code, "${Build.MANUFACTURER} ${Build.MODEL}", Build.VERSION.SDK_INT)
         store.savePairing(server, answer.getString("token"), answer.optJSONObject("firebase"))
+        Notifications.cancelConnect(applicationContext)
         Push.start(applicationContext)
         SyncWorker.schedule(applicationContext)
     }
@@ -200,6 +213,14 @@ class MainActivity : FlutterActivity() {
 
         fun notifyChanged() {
             main.post { current.get()?.takeIf { it.resumed }?.channel?.invokeMethod("changed", null) }
+        }
+
+        /** False when the app is not on screen. */
+        fun showLink(link: Uri): Boolean {
+            val activity = current.get()?.takeIf { it.resumed } ?: return false
+            activity.pairLink = link.toString()
+            notifyChanged()
+            return true
         }
 
         /** Background activity starts are blocked, so this only works while the app is on screen. */

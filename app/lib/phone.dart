@@ -148,6 +148,15 @@ class Phone extends ChangeNotifier {
   }
 
   Future<String?> pair(String server, String code) => _do('pair', {'server': server, 'code': code});
+
+  /// The short code to give to the agent. Throws a PlatformException when the relay cannot be reached.
+  Future<String> connectCode() async => (await _channel.invokeMethod<String>('connectCode'))!;
+
+  /// Asks whether a server answered the code. If so, [pairLink] is set.
+  Future<void> checkOffer() async {
+    if (await _channel.invokeMethod<bool>('checkOffer') ?? false) await refresh();
+  }
+
   Future<String?> unpair() => _do('unpair');
   Future<String?> install(Release r, {required bool auto}) =>
       _do('install', {'release': jsonEncode(r.json), 'auto': auto});
@@ -175,9 +184,22 @@ class Phone extends ChangeNotifier {
   Future<String?> allowInstalls() => _do('allowInstalls');
   Future<String?> allowNotifications() => _do('allowNotifications');
 
+  Future<String?> browse(String url) => _do('browse', {'url': url});
+
+  void openPairLink(Uri link) {
+    pairLink = link;
+    notifyListeners();
+  }
+
   void dismissPairLink() {
     pairLink = null;
     notifyListeners();
+  }
+
+  /// Also drops the code on screen, so the same server does not ask again.
+  Future<void> declinePairLink() async {
+    await _do('declineOffer');
+    dismissPairLink();
   }
 }
 

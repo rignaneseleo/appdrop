@@ -4,12 +4,8 @@
 <p id="bad" class="error" hidden>This link has no pairing code. Open the QR code from the AppDrop server page again.</p>
 <section>
   <h2>1. Install AppDrop</h2>
-  {% if has_app %}
   <p>Android asks you to allow installs from your browser. Skip this if you already have the app.</p>
-  <a class="button" href="/app.apk">Download the app</a>
-  {% else %}
-  <p>The app is not on this server yet. Upload it from the server page, then reload.</p>
-  {% endif %}
+  <a class="button" href="{{ '/app.apk' if has_app else release_url }}">Download the app</a>
 </section>
 <section>
   <h2>2. Pair</h2>

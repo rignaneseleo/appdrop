@@ -76,6 +76,45 @@ class Panel extends StatelessWidget {
   }
 }
 
+class SetupPanel extends StatelessWidget {
+  const SetupPanel({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+    required this.action,
+    required this.onTap,
+  });
+  final String icon;
+  final String title;
+  final String text;
+  final String action;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        UIcon(icon, color: context.colors.primary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: context.title),
+              const SizedBox(height: 2),
+              Text(text, style: context.muted),
+              const SizedBox(height: 10),
+              FilledButton(onPressed: onTap, child: Text(action)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class Heading extends StatelessWidget {
   const Heading(this.text, {super.key});
   final String text;

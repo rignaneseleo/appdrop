@@ -50,6 +50,7 @@ async def deploy_apk(
 
     def work() -> dict:
         agent = _agent(ctx)
+        server = settings.url_for((ctx.headers or {}).get("host"))
         ticket = new_token("up")
         with SessionLocal() as db:
             db.execute(delete(UploadTicket).where(UploadTicket.expires_at < now()))
@@ -63,7 +64,7 @@ async def deploy_apk(
             )
             db.commit()
         return {
-            "command": f"curl -sS -F apk=@PATH_TO_APK {settings.public_url}/api/upload/{ticket}",
+            "command": f"curl -sS -F apk=@PATH_TO_APK {server}/api/upload/{ticket}",
             "next": "Replace PATH_TO_APK and run it within 15 minutes. It works once and prints the release id. "
             "Then call get_deploy_status with that id.",
         }

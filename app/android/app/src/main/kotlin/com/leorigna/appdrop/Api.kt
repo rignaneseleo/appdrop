@@ -15,6 +15,14 @@ class Api(private val server: String, private val token: String?) {
     fun pair(code: String, name: String, sdk: Int): JSONObject =
         call("POST", "/api/pair", JSONObject().put("code", code).put("name", name).put("sdk", sdk))
 
+    // The relay, see Connect.kt.
+    fun relayConfig(): JSONObject? = call("GET", "/relay/config").optJSONObject("firebase")
+
+    fun newCode(name: String, fcmToken: String?): JSONObject =
+        call("POST", "/relay/codes", JSONObject().put("name", name).put("fcm_token", fcmToken))
+
+    fun offer(code: String): JSONObject? = call("GET", "/relay/codes/$code").optJSONObject("offer")
+
     fun sync(fcmToken: String?): JSONObject =
         call("POST", "/api/device/sync", JSONObject().put("fcm_token", fcmToken))
 

@@ -17,30 +17,29 @@ This is an early version for one person with one phone, running Android 12 or la
 
 ## Set up
 
-You need a server with Docker and a domain that points to it. About 15 minutes, once.
+About 5 minutes, once. You need an Android phone (12 or later) and an agent on a machine with a public address and Docker, such as a VPS.
 
-### 1. Server
+1. **On your phone,** scan this or open the [latest release](https://github.com/rignaneseleo/appdrop/releases/latest/download/appdrop.apk). Install the app and open it. It asks for two permissions, then shows a short code.
 
-```sh
-git clone https://github.com/rignaneseleo/appdrop && cd appdrop
-cp .env.example .env    # fill in the domain and the two secrets
-docker compose --profile https up -d --build
-```
+   <img src="docs/app-qr.svg" width="180" alt="QR code to download appdrop.apk">
 
-The `https` profile runs Caddy, which needs ports 80 and 443. If you already have a reverse proxy, leave out `--profile https` and send your domain to `127.0.0.1:8000`. HTTPS is required.
+2. **On your computer,** paste this to your agent with your code:
 
-On Coolify, see [below](#deploy-on-coolify).
+   ```
+   Set up AppDrop on this machine, so you can install the Android apps you build on my phone. Follow https://raw.githubusercontent.com/rignaneseleo/appdrop/main/AGENT_SETUP.md. My phone code is XXXX-XXXX.
+   ```
 
-### 2. Phone
+   Does that machine run `claude remote-control`? Then skip the computer: tap **Open in Claude** in AppDrop, choose the machine and send.
 
-1. Download `appdrop.apk` from the [latest release](https://github.com/rignaneseleo/appdrop/releases/latest), or [build it](#develop).
-2. Open your domain on a computer, sign in with `ADMIN_TOKEN` and upload that APK.
-3. Click **Pair a phone** and scan the QR code. The page it opens installs the app, then pairs it.
-4. In the app, allow installs and notifications.
+3. **Your phone buzzes:** tap **Connect**, then approve the test app. Done.
 
-### 3. Agent
+A domain is optional. No agent at hand? Clone the repository on the server and run `./install.sh --code XXXX-XXXX` yourself.
 
-Click **Add agent** on the server page. It gives you a `claude mcp add` command and a line for CLAUDE.md. For other agents, use the same URL and `Authorization` header in their MCP settings, or the `curl` command shown there.
+### More agents
+
+[AGENT_SETUP.md](AGENT_SETUP.md) connects the agent that runs it. For others, open your server's address, sign in with `ADMIN_TOKEN` from `.env` and click **Add agent**. It gives you a `claude mcp add` command and a `curl` command.
+
+### Your keys
 
 Always sign builds of one app with the same key, or Android refuses the update. Debug builds do that by themselves as long as `~/.android/debug.keystore` stays the same on the build machine, so back it up.
 
@@ -54,23 +53,33 @@ The app keeps a history of every build and what happened to it. The share button
 
 Android decides whether an update can be silent. The app must target a recent SDK: 31 or later on Android 14, 33 or later on Android 15. If not, you get a notification to confirm.
 
-Google is also rolling out [developer verification](https://developer.android.com/developer-verification/guides/faq), which will limit installs of apps from unregistered developers, AppDrop included. Expect a one-time setup on the phone, or register your apps with a free limited distribution account.
+### Google's developer verification
 
-## Push
+Google is [rolling this out worldwide from January 2027](https://developer.android.com/blog/posts/android-developer-verification-2027). Android will then block apps whose developer is not registered, probably including the ones your agent builds. You unlock them [once per phone](https://developer.android.com/developer-verification/guides/faq): turn on developer mode, allow apps from unverified developers, restart, and confirm after 24 hours. Do it before you need it.
 
-Without Firebase the phone checks about every 15 minutes, and whenever you open the app. For instant delivery:
+## Push and the relay
+
+A push wakes the phone when a build is ready. It needs a Firebase project, so by default your server uses a small public relay run by the author. It does two things:
+
+- **Setup:** it passes your server's address and a one-time pairing code to the phone that shows your short code. The phone then asks you before it connects.
+- **Push:** it tells your phone to check your server. It sees the phone's push token, your server's IP address and the time, never your apps.
+
+If the relay is down, the phone checks every 15 minutes, and whenever you open the app.
+
+**To use your own Firebase project instead:**
 
 1. Create a Firebase project and add an Android app with package `com.leorigna.appdrop`.
 2. Set `GOOGLE_SERVICES_JSON` to the content of `google-services.json`.
 3. In Firebase, open Project settings, Service accounts, Generate new private key. Set `FIREBASE_SERVICE_ACCOUNT_JSON` to the content of that file.
-4. Restart the server, then open the app once. You don't need to build the app again.
+4. Restart the server. `jq -c . file.json` puts a file on one line for `.env`.
 
-`jq -c . file.json` puts a file on one line for `.env`.
+**To avoid the relay completely,** also set `RELAY_URL=off` and pair with the QR code on the server page. The app contacts the relay when it shows a code, so build it with your own relay to avoid that too: set `SERVE_RELAY=1` on a server that has Firebase, and build with `ORG_GRADLE_PROJECT_relayUrl=https://your.server`.
 
 ## Security
 
 AppDrop can install software on your phone, so know what protects it:
 
+- A server that answers your short code still needs your tap on **Connect**. Check that the address is yours. The relay is trusted at that moment, because it passes on the one-time pairing code.
 - The phone keeps the auto-update choice, so the server cannot turn it on.
 - The phone checks checksum, package, version, permissions and signing key of the download against what you approved.
 - Tokens are stored hashed. Agent tokens can only upload and read their own releases. Revoke them from the phone or the server page.

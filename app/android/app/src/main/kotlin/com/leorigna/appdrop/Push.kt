@@ -12,19 +12,21 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
-        if (Store(this).paired) {
-            Push.start(this)
-            SyncWorker.schedule(this)
-        }
+        Push.start(this)
+        if (Store(this).paired) SyncWorker.schedule(this)
     }
 }
 
 object Push {
-    /** Firebase settings come from the paired server, so the same APK works with any server. */
+    /** Firebase settings come from the paired server or the relay, so the same APK works with any server. */
+    @Synchronized
     fun start(context: Context) {
         val store = Store(context)
         val f = store.firebase ?: return
-        if (FirebaseApp.getApps(context).isEmpty()) {
+        val running = FirebaseApp.getApps(context).firstOrNull()
+        val changed = running != null && running.options.applicationId != f.getString("app_id")
+        if (changed) running!!.delete()
+        if (running == null || changed) {
             FirebaseApp.initializeApp(
                 context,
                 FirebaseOptions.Builder()
@@ -40,14 +42,15 @@ object Push {
 
     fun save(context: Context, token: String) {
         val store = Store(context)
-        if (!store.paired || store.fcmToken == token) return
+        if (store.fcmToken == token) return
         store.fcmToken = token
-        SyncWorker.enqueue(context)
+        if (store.paired) SyncWorker.enqueue(context)
     }
 }
 
 class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) = Push.save(this, token)
 
-    override fun onMessageReceived(message: RemoteMessage) = SyncWorker.enqueue(this)
+    override fun onMessageReceived(message: RemoteMessage) =
+        if (Store(this).paired) SyncWorker.enqueue(this) else ConnectWorker.enqueue(this)
 }

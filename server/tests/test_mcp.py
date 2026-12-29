@@ -54,3 +54,11 @@ def test_deploy_through_mcp(client, phone, agent):
 
     missing = call(client, agent, "get_deploy_status", release_id=999, wait_seconds=0)
     assert missing["isError"] and "not found" in missing["content"][0]["text"]
+
+
+def test_upload_link_stays_on_the_address_the_agent_uses(client, phone, agent):
+    def link(host):
+        return content(call(client, {**agent, "Host": host}, "deploy_apk"))["command"].split()[-1]
+
+    assert link("old.test").startswith("https://old.test/api/upload/")
+    assert link("evil.test").startswith("https://drop.test/api/upload/")

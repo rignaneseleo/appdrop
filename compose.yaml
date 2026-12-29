@@ -6,9 +6,12 @@ services:
     environment:
       DATABASE_URL: postgresql://appdrop:${POSTGRES_PASSWORD:?set it in .env}@db/appdrop
       PUBLIC_URL: https://${DOMAIN:?set it in .env}
+      OLD_PUBLIC_URLS: ${OLD_PUBLIC_URLS:-}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?set it in .env}
       MAX_APK_MB: ${MAX_APK_MB:-300}
       GOOGLE_SERVICES_JSON: ${GOOGLE_SERVICES_JSON:-}
+      RELAY_URL: ${RELAY_URL:-}
+      SERVE_RELAY: ${SERVE_RELAY:-}
       FIREBASE_SERVICE_ACCOUNT_JSON: ${FIREBASE_SERVICE_ACCOUNT_JSON:-}
     volumes:
       - data:/data
@@ -35,12 +38,15 @@ services:
     image: caddy:2-alpine
     profiles: [https]
     restart: unless-stopped
-    command: caddy reverse-proxy --from ${DOMAIN} --to server:8000
+    environment:
+      SITE: ${DOMAIN}
+      ACME_PROFILE: ${ACME_PROFILE:-classic}
     ports:
       - 80:80
       - 443:443
     volumes:
       - caddy:/data
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
 
 volumes:
   data:

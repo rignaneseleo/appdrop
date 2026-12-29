@@ -1,5 +1,4 @@
 from contextlib import asynccontextmanager
-from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -11,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import joinedload
 
-from . import apk, releases
+from . import apk, connect, push, relay, releases
 from .config import settings
 from .db import OPEN_STATUSES, Agent, Device, PairingCode, Release, UploadTicket, now
 from .guard import UploadGuard
@@ -20,6 +19,7 @@ from .security import CurrentAgent, CurrentDevice, Db, hash_token, new_token, re
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(HERE / "templates")
+RELEASE_URL = "https://github.com/rignaneseleo/appdrop/releases/latest/download/appdrop.apk"
 APK_MIME = "application/vnd.android.package-archive"
 
 
@@ -53,7 +53,7 @@ def admin_page(request: Request):
 @app.get("/pair", response_class=HTMLResponse)
 def pair_page(request: Request):
     return templates.TemplateResponse(
-        request, "pair.html", {"public_url": settings.public_url, "has_app": _app_file().exists()}
+        request, "pair.html", {"public_url": settings.public_url, "has_app": _app_file().exists(), "release_url": RELEASE_URL}
     )
 
 
@@ -91,7 +91,7 @@ def admin_state(db: Db):
         "device": device
         and {"id": device.id, "name": device.name, "sdk": device.sdk, "last_seen_at": device.last_seen_at},
         "agents": [{"id": a.id, "name": a.name, "last_used_at": a.last_used_at} for a in agents],
-        "push": settings.firebase_client is not None,
+        "push": push.phone_config() is not None,
         "has_app": _app_file().exists(),
     }
 
@@ -122,13 +122,19 @@ def admin_revoke_agent(agent_id: int, db: Db):
 
 @app.post("/api/admin/pairing", dependencies=admin)
 def start_pairing(db: Db):
-    code = new_token("pair")
-    db.execute(delete(PairingCode))
-    db.add(PairingCode(code_hash=hash_token(code), expires_at=now() + timedelta(minutes=15)))
-    db.commit()
+    code = connect.new_pairing_code(db, minutes=15)
     # The code sits in the fragment, so it never reaches proxy or access logs.
     url = f"{settings.public_url}/pair#{code}"
     return {"url": url, "qr_svg": segno.make(url, error="m").svg_inline(scale=5, border=2), "minutes": 15}
+
+
+class PhoneCode(BaseModel):
+    code: str = Field(max_length=20)
+
+
+@app.post("/api/admin/connect", dependencies=admin)
+def connect_phone(body: PhoneCode, db: Db):
+    return {"phone": connect.offer(db, body.code)}
 
 
 @app.post("/api/admin/app", dependencies=admin, status_code=204)
@@ -219,7 +225,7 @@ def pair(body: PairRequest, db: Db):
     db.execute(update(Device).where(Device.revoked_at.is_(None)).values(revoked_at=now()))
     db.add(Device(name=body.name, sdk=body.sdk, token_hash=hash_token(token)))
     db.commit()
-    return {"token": token, "firebase": settings.firebase_client}
+    return {"token": token, "firebase": push.phone_config()}
 
 
 @app.post("/api/device/sync")
@@ -244,7 +250,7 @@ def sync(body: SyncRequest, device: CurrentDevice, db: Db):
         "agents": [
             {"id": a.id, "name": a.name, "last_used_at": a.last_used_at and a.last_used_at.isoformat()} for a in agents
         ],
-        "firebase": settings.firebase_client,
+        "firebase": push.phone_config(),
     }
 
 
@@ -280,5 +286,8 @@ def unpair(device: CurrentDevice, db: Db):
     device.revoked_at = now()
     db.commit()
 
+
+if settings.serve_relay:
+    app.include_router(relay.router)
 
 app.mount("/mcp", mcp_app)

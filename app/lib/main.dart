@@ -24,7 +24,8 @@ class AppDrop extends StatelessWidget {
       builder: (context, _) {
         final state = phone.state;
         if (state == null) return const Scaffold();
-        if (!state.paired || phone.pairLink != null) return PairingPage(phone: phone);
+        if (phone.pairLink != null) return ConfirmPage(phone: phone);
+        if (!state.paired) return ConnectPage(phone: phone);
         return HomePage(phone: phone);
       },
     ),

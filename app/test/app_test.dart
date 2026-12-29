@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:appdrop/home.dart';
+import 'package:appdrop/main.dart';
 import 'package:appdrop/phone.dart';
 import 'package:appdrop/review.dart';
 import 'package:appdrop/ui.dart';
@@ -47,16 +48,27 @@ void main() {
   final calls = <MethodCall>[];
   var releases = <Map<String, dynamic>>[];
   var history = <Map<String, dynamic>>[];
+  var paired = true;
+  String? offer;
+  String? nativeLink;
 
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     calls.clear();
+    paired = true;
+    offer = nativeLink = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('appdrop'),
       (call) async {
         calls.add(call);
         return switch (call.method) {
-          'state' => {'paired': true, 'server': 'https://d.test', 'push': true, 'canInstall': true, 'canNotify': true},
+          'state' => {
+            'paired': paired,
+            'server': 'https://d.test',
+            'push': true,
+            'canInstall': true,
+            'canNotify': paired,
+          },
           'sync' => jsonEncode({
             'releases': releases,
             'agents': [
@@ -64,6 +76,18 @@ void main() {
             ],
           }),
           'history' => jsonEncode({'releases': history}),
+          'connectCode' => 'K7PM-42MX',
+          'checkOffer' => (nativeLink = offer) != null,
+          'takePairLink' => () {
+            final link = nativeLink;
+            nativeLink = null;
+            return link;
+          }(),
+          'declineOffer' => offer = null,
+          'pair' => () {
+            paired = true;
+            offer = null;
+          }(),
           _ => null,
         };
       },
@@ -80,7 +104,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: appTheme(Brightness.light),
-        home: ListenableBuilder(listenable: phone, builder: (_, _) => HomePage(phone: phone)),
+        home: ListenableBuilder(
+          listenable: phone,
+          builder: (_, _) => HomePage(phone: phone),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -95,6 +122,46 @@ void main() {
     expect(parsePairLink(Uri.parse('https://d.test/other#abc')), null);
     expect(parsePairLink(Uri.parse('https://d.test/pair')), null);
     expect(parsePairLink(Uri.parse('appdrop://pair?server=https%3A%2F%2Fgood.test%40evil.test&code=a')), null);
+  });
+
+  testWidgets('first setup shows a code, then asks before connecting', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    paired = false;
+    releases = [];
+    final phone = Phone();
+    await tester.runAsync(phone.refresh);
+    await tester.pumpWidget(AppDrop(phone: phone));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('K7PM-42MX'), findsOneWidget);
+    expect(find.text('Turn on notifications'), findsOneWidget);
+
+    await tester.tap(find.text('Open in Claude'));
+    await tester.pump();
+    final link = Uri.parse(calls.firstWhere((c) => c.method == 'browse').arguments['url'] as String);
+    expect('${link.origin}${link.path}', 'https://claude.ai/code/new');
+    expect(link.query, isNot(contains('+')));
+    expect(link.queryParameters['q'], contains('My phone code is K7PM-42MX.'));
+
+    offer = 'appdrop://pair?server=https%3A%2F%2Fd.test&code=abc';
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('Connect to this server?'), findsOneWidget);
+    expect(find.text('d.test'), findsOneWidget);
+    expect(calls.map((c) => c.method), isNot(contains('pair')));
+
+    await tester.tap(find.text('Connect'));
+    await tester.pumpAndSettle();
+    expect(calls.firstWhere((c) => c.method == 'pair').arguments, {'server': 'https://d.test', 'code': 'abc'});
+    expect(find.text('No builds yet'), findsOneWidget);
+
+    // The test app shows up even when no push arrives.
+    releases = [release()];
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Waiting for you'), findsOneWidget);
   });
 
   test('permission names', () {

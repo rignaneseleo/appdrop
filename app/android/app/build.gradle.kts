@@ -20,6 +20,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures { buildConfig = true }
+
     defaultConfig {
         applicationId = "com.leorigna.appdrop"
         minSdk = 31 // first version with silent updates
@@ -28,6 +30,9 @@ android {
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
+        // For your own relay: ORG_GRADLE_PROJECT_relayUrl=https://... flutter build apk
+        val relay = providers.gradleProperty("relayUrl").getOrElse("https://appdrop.leorigna.com")
+        buildConfigField("String", "RELAY_URL", "\"$relay\"")
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }

@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import org.json.JSONObject
 
 /** One notification per app, so a newer build replaces the older request. */
@@ -28,6 +29,24 @@ object Notifications {
         val text = r.getString("note").ifBlank { "Version ${r.getString("version_name")}. Tap to review." }
         post(context, r, REQUESTS, "$agent wants to $verb ${r.getString("label")}", text, openApp(context))
     }
+
+    fun connect(context: Context, link: Uri) {
+        val open = Intent(Intent.ACTION_VIEW, link, context, MainActivity::class.java)
+        val tap = PendingIntent.getActivity(
+            context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val server = Uri.parse(link.getQueryParameter("server")).authority
+        val n = Notification.Builder(context, REQUESTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Connect to $server?")
+            .setContentText("Your agent's server is ready. Tap to connect.")
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .build()
+        manager(context).notify("connect", 1, n)
+    }
+
+    fun cancelConnect(context: Context) = manager(context).cancel("connect", 1)
 
     fun confirm(context: Context, r: JSONObject, confirm: Intent) {
         val tap = PendingIntent.getActivity(

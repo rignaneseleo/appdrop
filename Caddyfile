@@ -1,0 +1,15 @@
+# SITE is a domain, or this machine's public IP address when there is no domain.
+{
+	default_sni {$SITE}
+}
+
+{$SITE} {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			# Let's Encrypt only gives IP addresses certificates that last about 6 days. Caddy renews them.
+			profile {$ACME_PROFILE:classic}
+		}
+	}
+	reverse_proxy server:8000
+}
