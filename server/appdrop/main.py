@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 import segno
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response, UploadFile
@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import joinedload
 
-from . import apk, connect, icon, push, relay, releases
+from . import apk, connect, demo, icon, push, relay, releases
 from .config import settings
 from .db import OPEN_STATUSES, Agent, Device, PairingCode, Release, UploadTicket, now
 from .guard import UploadGuard
@@ -21,7 +21,6 @@ from .security import CurrentAgent, CurrentDevice, Db, hash_token, new_token, re
 HERE = Path(__file__).parent
 templates = Jinja2Templates(HERE / "templates")
 RELEASE_URL = "https://github.com/rignaneseleo/appdrop/releases/latest/download/appdrop.apk"
-APK_MIME = "application/vnd.android.package-archive"
 
 
 @asynccontextmanager
@@ -58,6 +57,14 @@ def pair_page(request: Request):
     )
 
 
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy_page(request: Request):
+    """The policy of the published app and its relay, so other servers do not have it."""
+    if not settings.serve_relay:
+        raise HTTPException(404)
+    return templates.TemplateResponse(request, "privacy.html", {"host": request.url.hostname})
+
+
 def _app_file() -> Path:
     return settings.data_dir / "appdrop.apk"
 
@@ -66,7 +73,7 @@ def _app_file() -> Path:
 def download_app():
     if not _app_file().exists():
         raise HTTPException(404, "The AppDrop app has not been uploaded to this server yet")
-    return FileResponse(_app_file(), media_type=APK_MIME, filename="appdrop.apk")
+    return FileResponse(_app_file(), media_type=apk.MIME, filename="appdrop.apk")
 
 
 @app.get("/healthz")
@@ -206,12 +213,6 @@ class SyncRequest(BaseModel):
     fcm_token: str | None = Field(None, max_length=4096)
 
 
-class StatusReport(BaseModel):
-    status: Literal["installing", "installed", "rejected", "failed"]
-    error_code: str | None = Field(None, max_length=50)
-    error: str | None = None
-
-
 @app.post("/api/pair")
 def pair(body: PairRequest, db: Db):
     used = db.execute(
@@ -269,7 +270,7 @@ def download_release(release_id: int, _: CurrentDevice, db: Db):
     release = db.get(Release, release_id)
     if not release or not releases.apk_path(release).exists():
         raise HTTPException(404, "This APK is no longer on the server")
-    return FileResponse(releases.apk_path(release), media_type=APK_MIME)
+    return FileResponse(releases.apk_path(release), media_type=apk.MIME)
 
 
 @app.get("/api/device/releases/{release_id}/icon")
@@ -281,11 +282,11 @@ def release_icon(release_id: int, _: CurrentDevice, db: Db):
     content = icon.pack(path) if path and path.exists() else None
     if not content:
         raise HTTPException(404, "There is no icon for this build")
-    return Response(content, media_type=APK_MIME)
+    return Response(content, media_type=apk.MIME)
 
 
 @app.post("/api/device/releases/{release_id}/status", status_code=204)
-def report_status(release_id: int, body: StatusReport, _: CurrentDevice, db: Db):
+def report_status(release_id: int, body: releases.StatusReport, _: CurrentDevice, db: Db):
     releases.report(db, release_id, body.status, body.error_code, body.error)
 
 
@@ -302,6 +303,7 @@ def unpair(device: CurrentDevice, db: Db):
 
 if settings.serve_relay:
     app.include_router(relay.router)
+    app.include_router(demo.router)
 
 app.mount("/static", StaticFiles(directory=HERE / "static"))
 app.mount("/mcp", mcp_app)

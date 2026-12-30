@@ -157,16 +157,23 @@ class _ReviewPageState extends State<ReviewPage> {
             padding: EdgeInsets.fromLTRB(24, 0, 24, 16 + MediaQuery.paddingOf(context).bottom),
             child: Column(
               children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Install its next updates automatically',
-                    style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0),
+                if (widget.phone.isPlay)
+                  Text(
+                    'In the Google Play version you confirm every update yourself.',
+                    style: context.muted,
+                    textAlign: TextAlign.center,
+                  )
+                else
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Install its next updates automatically',
+                      style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0),
+                    ),
+                    subtitle: const Text('It asks again if an update needs new permissions.'),
+                    value: _auto,
+                    onChanged: (v) => setState(() => _auto = v),
                   ),
-                  subtitle: const Text('It asks again if an update needs new permissions.'),
-                  value: _auto,
-                  onChanged: (v) => setState(() => _auto = v),
-                ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -180,7 +187,7 @@ class _ReviewPageState extends State<ReviewPage> {
                     Expanded(
                       child: FilledButton(
                         style: yellowButton,
-                        onPressed: () => _close(() => widget.phone.install(r, auto: _auto)),
+                        onPressed: () => _close(() => widget.phone.install(r, auto: _auto && !widget.phone.isPlay)),
                         child: Text(r.isUpdate ? 'Update' : 'Install'),
                       ),
                     ),

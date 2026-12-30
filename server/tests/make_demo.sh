@@ -1,10 +1,14 @@
 #!/bin/sh
 # Rebuilds appdrop/demo.apk, the test app that ends the setup. Needs the Android SDK and a JDK.
-# The key is thrown away, because this app never gets updates.
+# Signed with the release key of AppDrop, see app/android/key.properties: Google wants to know the developer's keys.
 set -eu
 out="$(cd "$(dirname "$0")/.." && pwd)/appdrop/demo.apk"
 tools="${ANDROID_HOME:?}/build-tools/36.0.0"
 jar="$ANDROID_HOME/platforms/android-36/android.jar"
+android="$(cd "$(dirname "$0")/../../app/android" && pwd)"
+key() { sed -n "s/^$1=//p" "$android/key.properties"; }
+STORE_PASSWORD="$(key storePassword)" KEY_PASSWORD="$(key keyPassword)"
+export STORE_PASSWORD KEY_PASSWORD
 work="$(mktemp -d)"
 cd "$work"
 cat > AndroidManifest.xml <<XML
@@ -60,5 +64,5 @@ javac -source 11 -target 11 -classpath "$jar" -d classes Main.java
 "$tools/aapt2" link --manifest AndroidManifest.xml -I "$jar" -o raw.apk res.zip
 zip -q raw.apk classes.dex
 "$tools/zipalign" -f 4 raw.apk aligned.apk
-keytool -genkeypair -keystore k.jks -storepass testtest -alias a -keyalg RSA -keysize 2048 -validity 20000 -dname CN=AppDropTest
-"$tools/apksigner" sign --ks k.jks --ks-pass pass:testtest --v4-signing-enabled false --out "$out" aligned.apk
+"$tools/apksigner" sign --ks "$android/$(key storeFile)" --ks-key-alias "$(key keyAlias)" \
+  --ks-pass "env:STORE_PASSWORD" --key-pass "env:KEY_PASSWORD" --v4-signing-enabled false --out "$out" aligned.apk

@@ -1,7 +1,7 @@
 name: appdrop
 description: Installs the apps your agents build.
 publish_to: none
-version: 0.5.1+10
+version: 0.6.0+12
 
 environment:
   sdk: ^3.8.0
@@ -19,6 +19,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: false
+  default-flavor: github
   assets:
     - assets/icons/
   fonts:

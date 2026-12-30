@@ -17,6 +17,8 @@ String setupPrompt(String code) =>
 /// Format: https://code.claude.com/docs/en/mobile.md#start-a-session-from-a-link
 String claudeUrl(String code) => 'https://claude.ai/code/new?q=${Uri.encodeComponent(setupPrompt(code))}';
 
+const _underlined = TextStyle(decoration: TextDecoration.underline, decorationColor: Colors.white);
+
 /// First screen: permissions, then a short code that the agent's server answers.
 class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key, required this.phone});
@@ -34,6 +36,7 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
   bool _asking = false;
   bool _typing = false;
   bool _copied = false;
+  bool _startingDemo = false;
 
   Phone get phone => widget.phone;
 
@@ -85,6 +88,22 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
       if (mounted && e.code != 'http_404') setState(() => _error = e.message);
     } finally {
       _asking = false;
+    }
+  }
+
+  Future<void> _browse(String url) async {
+    final error = await phone.browse(url);
+    if (mounted && error != null) setState(() => _error = error);
+  }
+
+  Future<void> _tryDemo() async {
+    setState(() => _startingDemo = true);
+    final error = await phone.tryDemo();
+    if (mounted) {
+      setState(() {
+        _startingDemo = false;
+        _error = error;
+      });
     }
   }
 
@@ -165,6 +184,7 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (state.play) const PlayLimits(),
                             if (!state.canNotify)
                               SetupPanel(
                                 icon: 'bell',
@@ -191,10 +211,7 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
                               const SizedBox(height: 16),
                               FilledButton(
                                 style: whiteButton,
-                                onPressed: () async {
-                                  final error = await phone.browse(claudeUrl(code));
-                                  if (mounted && error != null) setState(() => _error = error);
-                                },
+                                onPressed: () => _browse(claudeUrl(code)),
                                 child: const Text('Open in Claude'),
                               ),
                               const SizedBox(height: 10),
@@ -238,17 +255,16 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
                                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                                   textAlign: TextAlign.center,
                                 ),
+                              TextButton(
+                                style: skyLink,
+                                onPressed: _startingDemo ? null : _tryDemo,
+                                child: const Text('No server yet? Try the demo', style: _underlined),
+                              ),
                               if (!_typing)
                                 TextButton(
-                                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                                  style: skyLink,
                                   onPressed: () => setState(() => _typing = true),
-                                  child: const Text(
-                                    'Use a pairing link instead',
-                                    style: TextStyle(
-                                      decoration: TextDecoration.underline,
-                                      decorationColor: Colors.white,
-                                    ),
-                                  ),
+                                  child: const Text('Use a pairing link instead', style: _underlined),
                                 )
                               else ...[
                                 const SizedBox(height: 16),
@@ -273,6 +289,11 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
                                 const SizedBox(height: 12),
                                 FilledButton(style: yellowButton, onPressed: _openLink, child: const Text('Continue')),
                               ],
+                              TextButton(
+                                style: skyLink,
+                                onPressed: () => _browse(privacyUrl),
+                                child: const Text('Privacy policy', style: _underlined),
+                              ),
                             ],
                           ),
                         ),

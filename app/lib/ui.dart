@@ -68,6 +68,7 @@ final skyOutlined = OutlinedButton.styleFrom(
   foregroundColor: Colors.white,
   side: const BorderSide(color: Colors.white, width: 2),
 );
+final skyLink = TextButton.styleFrom(foregroundColor: Colors.white);
 
 /// Lucide icon from assets/icons. Their license, ISC, allows publishing the files.
 class UIcon extends StatelessWidget {
@@ -146,6 +147,49 @@ class SetupPanel extends StatelessWidget {
               Text(text, style: context.muted),
               const SizedBox(height: 10),
               FilledButton(onPressed: onTap, child: Text(action)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// What the version from Google Play cannot do.
+class PlayLimits extends StatelessWidget {
+  const PlayLimits({super.key});
+
+  static const _limits = [
+    "Updates never install by themselves. You confirm each one in AppDrop and in Android's dialog.",
+    'AppDrop itself updates only through Google Play. Your agent cannot update it.',
+    'It sees only apps that have an icon in your app list. Other apps always look new.',
+  ];
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        UIcon('alert_triangle', color: context.colors.primary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('This is the Google Play version', style: context.title),
+              const SizedBox(height: 2),
+              Text("Google Play's rules limit what it can do:", style: context.muted),
+              for (final limit in _limits)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(child: Text('•  ', style: context.muted)),
+                      Expanded(child: Text(limit, style: context.muted)),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),

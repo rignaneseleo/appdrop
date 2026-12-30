@@ -50,6 +50,7 @@ class SettingsPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (phone.isPlay) ...[const Heading('This version'), const PlayLimits()],
                 const Heading('Agents'),
                 if (phone.agents.isEmpty)
                   Panel(child: Text('No agents yet. Add one on your server page.', style: context.muted)),
@@ -107,6 +108,14 @@ class SettingsPage extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () async {
+                    final error = await phone.browse(privacyUrl);
+                    if (context.mounted) context.showError(error);
+                  },
+                  child: const Text('Privacy policy'),
                 ),
               ],
             ),

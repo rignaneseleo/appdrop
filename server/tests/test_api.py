@@ -240,7 +240,34 @@ def test_pages_and_app_download(client):
         assert client.post("/api/admin/app", files={"apk": f}, headers=ADMIN).status_code == 204
     assert client.get("/app.apk").content == (FIXTURES / "demo-v1.apk").read_bytes()
     assert "Download the app" in client.get("/pair").text
+    assert "The relay at drop.test" in client.get("/privacy").text
     assert client.get("/healthz").json() == {"ok": True}
+
+
+def test_the_demo_gives_every_phone_its_own_test_app(client):
+    def pair():
+        token = client.post("/demo/api/pair", json={"code": "demo", "name": "Pixel", "sdk": 36}).json()["token"]
+        return {"Authorization": f"Bearer {token}"}
+
+    def release(phone):
+        return client.post("/demo/api/device/sync", json={}, headers=phone).json()["releases"][0]
+
+    mine, other = pair(), pair()
+    waiting = release(mine)
+    assert (waiting["status"], waiting["package_name"]) == ("pending", "com.leorigna.appdrop.demo")
+    url = f"/demo/api/device/releases/{waiting['id']}"
+    content = client.get(f"{url}/apk", headers=mine).content
+    assert (len(content), hashlib.sha256(content).hexdigest()) == (waiting["size"], waiting["sha256"])
+    assert client.get(f"{url}/icon", headers=mine).status_code == 200
+    assert client.post(f"{url}/status", json={"status": "installed"}, headers=mine).status_code == 204
+    assert (release(mine)["status"], release(other)["status"]) == ("installed", "pending")
+    assert client.get("/demo/api/device/history", headers=mine).json()["releases"] == [release(mine)]
+    assert client.delete("/demo/api/device/agents/1", headers=other).status_code == 204
+    assert release(other)["status"] == "rejected"
+    assert client.post("/demo/api/device/unpair", headers=mine).status_code == 204
+    # The demo and the real server do not know each other's phones.
+    assert client.post("/api/device/sync", json={}, headers=mine).status_code == 401
+    assert client.post("/demo/api/device/sync", json={}).status_code == 401
 
 
 def test_the_phone_gets_the_icon_of_a_build_that_is_not_installed(client, phone, agent, upload):

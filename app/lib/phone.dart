@@ -3,15 +3,20 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+const privacyUrl = 'https://appdrop.leorigna.com/privacy';
+
 /// What the phone itself allows, from the native side.
 class PhoneState {
   PhoneState(Map<Object?, Object?> m)
-    : paired = m['paired']! as bool,
+    : play = m['play'] as bool? ?? false,
+      paired = m['paired']! as bool,
       server = m['server'] as String?,
       push = m['push']! as bool,
       canInstall = m['canInstall']! as bool,
       canNotify = m['canNotify']! as bool;
 
+  /// The version from Google Play, which can do less. See [PlayLimits].
+  final bool play;
   final bool paired;
   final String? server;
   final bool push;
@@ -97,6 +102,7 @@ class Phone extends ChangeNotifier {
   static const _channel = MethodChannel('appdrop');
 
   PhoneState? state;
+  bool get isPlay => state?.play ?? false;
   List<Release> releases = [];
   List<Agent> agents = [];
   String? error;
@@ -156,6 +162,9 @@ class Phone extends ChangeNotifier {
   }
 
   Future<String?> pair(String server, String code) => _do('pair', {'server': server, 'code': code});
+
+  /// Pairs with the demo on the relay, which sends a small test app.
+  Future<String?> tryDemo() => _do('tryDemo');
 
   /// The short code to give to the agent. Throws a PlatformException when the relay cannot be reached.
   Future<String> connectCode() async => (await _channel.invokeMethod<String>('connectCode'))!;

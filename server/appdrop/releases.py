@@ -5,9 +5,10 @@ import os
 import tempfile
 import time
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, Literal
 
 from fastapi import HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
@@ -33,6 +34,12 @@ FAILURE_HINTS = {
     "developer_verification": "Android blocked an app from an unregistered developer. The user must allow it in "
     "Developer options, or the developer must register the package with Google.",
 }
+
+
+class StatusReport(BaseModel):
+    status: Literal["installing", "installed", "rejected", "failed"]
+    error_code: str | None = Field(None, max_length=50)
+    error: str | None = None
 
 
 def apk_path(release: Release) -> Path:

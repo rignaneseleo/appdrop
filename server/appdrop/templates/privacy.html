@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Privacy{% endblock %}
+{% block body %}
+<section>
+  <h2>In short</h2>
+  <p>AppDrop has no account, no ads and no analytics. The app works with a server that you or someone you trust runs. The author of AppDrop only runs a small relay, which never sees your apps.</p>
+</section>
+<section>
+  <h2>The relay at {{ host }}</h2>
+  <p><b>When the app shows a phone code:</b> the relay gets your phone's model, its push token and your IP address, and passes your server's address and a one-time pairing code to the phone. It keeps the code data in memory for at most an hour, or until it restarts.</p>
+  <p><b>When a build is ready:</b> your server sends the relay your push token, so the relay can wake your phone. The relay does not store it.</p>
+  <p>IP addresses are used to limit how often one address can ask. They can also appear in short-lived technical logs.</p>
+</section>
+<section>
+  <h2>The demo</h2>
+  <p>If you try the demo, {{ host }} acts as the server and sends you a test app. It gets your phone's model and Android version, and keeps in memory whether the test app was installed, until it restarts or needs the space. It does not send push messages.</p>
+</section>
+<section>
+  <h2>Push messages</h2>
+  <p>They go through Google's Firebase Cloud Messaging, which gives your phone its push token. See <a href="https://firebase.google.com/support/privacy">Firebase's privacy page</a>. The messages only say that there is something to check. They hold no app names.</p>
+</section>
+<section>
+  <h2>The server you connect to</h2>
+  <p>It gets your phone's model, Android version and push token, and whether each build was installed, declined or failed. It holds the builds and their history. Whoever runs that server decides how long it keeps this.</p>
+</section>
+<section>
+  <h2>On your phone</h2>
+  <p>AppDrop checks whether the apps it installs are present, their version, signature and permissions. It uses this to show you what changes, and does not send a list of your apps anywhere.</p>
+  <p>Unpair in the settings to cut the connection to your server, or uninstall AppDrop to remove everything it saved on the phone.</p>
+</section>
+<section>
+  <h2>Questions</h2>
+  <p>AppDrop is made by Leonardo Rignanese. Write in the <a href="https://github.com/rignaneseleo/appdrop/issues">project's issues</a>. Last changed on 30 December 2026.</p>
+</section>
+{% endblock %}

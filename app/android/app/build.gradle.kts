@@ -37,6 +37,19 @@ android {
         versionName = flutter.versionName
     }
 
+    // Google Play's rules rule out silent installs and self-updates, so its version has neither.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            buildConfigField("boolean", "PLAY", "false")
+        }
+        create("play") {
+            dimension = "store"
+            buildConfigField("boolean", "PLAY", "true")
+        }
+    }
+
     signingConfigs {
         if (keyFile.exists()) {
             create("release") {
