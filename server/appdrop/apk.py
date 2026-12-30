@@ -12,6 +12,7 @@ from pathlib import Path
 
 from pyaxmlparser.core import APK
 
+MIME = "application/vnd.android.package-archive"
 MAX_TABLE_BYTES = 64 * 1024 * 1024
 
 

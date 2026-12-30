@@ -47,7 +47,7 @@ def reset() -> None:
         _hits.clear()
 
 
-def _limit(request: Request, action: str, per_minute: int) -> None:
+def limit(request: Request, action: str, per_minute: int) -> None:
     key, cutoff = (action, request.client.host if request.client else ""), time.monotonic() - 60
     with _lock:
         if len(_hits) > 50_000:
@@ -104,7 +104,7 @@ def config():
 
 @router.post("/codes", status_code=201)
 def new_code(body: NewCode, request: Request):
-    _limit(request, "new", 20)
+    limit(request, "new", 20)
     with _lock:
         now = time.monotonic()
         for old in [k for k, v in _codes.items() if v.expires < now]:
@@ -129,7 +129,7 @@ def poll(code: str, authorization: Annotated[str, Header()] = ""):
 @router.post("/codes/{code}/offer")
 def offer(code: str, body: Offer, request: Request):
     """A server says: I am the one this phone waits for. The phone still asks its user."""
-    _limit(request, "offer", 10)
+    limit(request, "offer", 10)
     with _lock:
         waiting = _find(code)
         # The same server may retry, for example after its first link expired.
@@ -143,7 +143,7 @@ def offer(code: str, body: Offer, request: Request):
 
 @router.post("/wake", status_code=204)
 def wake(body: Wake, request: Request):
-    _limit(request, "wake", 60)
+    limit(request, "wake", 60)
     result = push.send(body.fcm_token, {"type": "sync"})
     if result == "gone":
         raise HTTPException(410, "This phone is no longer registered")

@@ -83,6 +83,7 @@ class MainActivity : FlutterActivity() {
             "state" -> result.success(state())
             "takePairLink" -> result.success(pairLink.also { pairLink = null })
             "pair" -> background(result) { pair(call.argument("server")!!, call.argument("code")!!) }
+            "tryDemo" -> background(result) { pair("${BuildConfig.RELAY_URL}/demo", "demo") }
             "connectCode" -> background(result) { Connect.code(applicationContext) }
             "checkOffer" -> background(result) {
                 Connect.offer(applicationContext)?.also { pairLink = it.toString() } != null
@@ -150,6 +151,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun state() = mapOf(
+        "play" to BuildConfig.PLAY,
         "paired" to store.paired,
         "server" to store.server,
         "push" to (store.firebase != null),
@@ -188,6 +190,10 @@ class MainActivity : FlutterActivity() {
             r.put("can_open", packageManager.getLaunchIntentForPackage(name) != null)
             r.put("new_permissions", org.json.JSONArray(installer.newPermissions(r)))
             r.put("auto", store.autoAgent(name) == r.getJSONObject("agent").getInt("id"))
+            // The Play version only sees apps with a launcher icon.
+            if (BuildConfig.PLAY && current == null && r.optString("error_code") == "signature_mismatch") {
+                r.put("error_code", "unseen_app")
+            }
             r.put("progress", Progress.get(r.getInt("id")))
             // The list has the newest first. An older install is no longer on the phone.
             val newest = r.getString("status") == "installed" && newestInstalled.add(name)

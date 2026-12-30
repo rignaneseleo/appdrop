@@ -66,6 +66,8 @@ A push wakes the phone when a build is ready. It needs a Firebase project, so by
 - **Setup:** it passes your server's address and a one-time pairing code to the phone that shows your short code. The phone then asks you before it connects.
 - **Push:** it tells your phone to check your server. It sees the phone's push token, your server's IP address and the time, never your apps.
 
+It also answers **Try the demo** on the app's first screen: a pretend server at `/demo` with one small test app.
+
 If the relay is down, the phone checks every 15 minutes, and whenever you open the app.
 
 **To use your own Firebase project instead:**
@@ -120,6 +122,10 @@ cd server && uv sync && uv run pytest
 cd app && flutter analyze && flutter test
 flutter build apk --release
 ```
+
+The app has two versions: `github`, which `flutter build` makes by default, and `play` for Google Play. Google's rules limit `play`: you confirm every update, it cannot update AppDrop itself, and it only sees apps with a launcher icon. The two are signed with different keys, so uninstall one before you install the other.
+
+`./release.sh "What changed"` builds both and uploads them: the APK to GitHub releases, the bundle to Google Play as a draft. The texts and pictures of the store page are in `store/`.
 
 Release builds are signed with the key in `app/android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Without that file they stay unsigned and won't install. If you switch from the published APK to your own build, uninstall AppDrop first, because the keys differ. AppDrop can update itself: deploy its new APK like any other.
 

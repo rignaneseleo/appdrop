@@ -44,6 +44,9 @@ class Installer(private val context: Context) {
     /** Fail before downloading when Android would refuse the update anyway. */
     fun precheck(release: JSONObject) {
         val name = release.getString("package_name")
+        if (BuildConfig.PLAY && name == context.packageName) {
+            throw InstallProblem("own_update", "This AppDrop comes from Google Play and gets its updates there.")
+        }
         val current = installed(name) ?: return
         // A key rotated with a signing lineage is also reported as a mismatch here.
         if (!pm.hasSigningCertificate(name, release.getString("cert_sha256").hexToByteArray(), CERT_INPUT_SHA256)) {
@@ -59,7 +62,7 @@ class Installer(private val context: Context) {
 
     fun mayAutoInstall(release: JSONObject): Boolean {
         val name = release.getString("package_name")
-        return store.autoAgent(name) == release.getJSONObject("agent").getInt("id") &&
+        return !BuildConfig.PLAY && store.autoAgent(name) == release.getJSONObject("agent").getInt("id") &&
             installed(name) != null &&
             newPermissions(release).isEmpty()
     }
@@ -143,7 +146,13 @@ class Installer(private val context: Context) {
             setSize(file.length())
             setInstallReason(PackageManager.INSTALL_REASON_USER)
             // Android still asks when this is a first install or another installer owns the app.
-            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            setRequireUserAction(
+                if (BuildConfig.PLAY) {
+                    PackageInstaller.SessionParams.USER_ACTION_REQUIRED
+                } else {
+                    PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
+                },
+            )
         }
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->

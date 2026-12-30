@@ -51,6 +51,7 @@ void main() {
   var releases = <Map<String, dynamic>>[];
   var history = <Map<String, dynamic>>[];
   var paired = true;
+  var play = false;
   Uint8List? icon;
   String? offer;
   String? nativeLink;
@@ -61,6 +62,7 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     calls.clear();
     paired = true;
+    play = false;
     offer = nativeLink = null;
     icon = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -69,6 +71,7 @@ void main() {
         calls.add(call);
         return switch (call.method) {
           'state' => {
+            'play': play,
             'paired': paired,
             'server': 'https://d.test',
             'push': true,
@@ -153,6 +156,15 @@ void main() {
     expect(link.query, isNot(contains('+')));
     expect(link.queryParameters['q'], contains('My phone code is K7PM-42MX.'));
 
+    await tester.ensureVisible(find.text('No server yet? Try the demo'));
+    await tester.tap(find.text('No server yet? Try the demo'));
+    await tester.pump();
+    expect(calls.map((c) => c.method), contains('tryDemo'));
+    await tester.ensureVisible(find.text('Privacy policy'));
+    await tester.tap(find.text('Privacy policy'));
+    await tester.pump();
+    expect(calls.lastWhere((c) => c.method == 'browse').arguments, {'url': privacyUrl});
+
     offer = 'appdrop://pair?server=https%3A%2F%2Fd.test&code=abc';
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
@@ -189,6 +201,36 @@ void main() {
     final args = calls.firstWhere((c) => c.method == 'install').arguments as Map;
     expect(args['auto'], false);
     expect((jsonDecode(args['release'] as String) as Map)['id'], 7);
+  });
+
+  testWidgets('the Play version explains its limits and never updates by itself', (tester) async {
+    play = true;
+    await show(tester, release(installed: true, auto: true));
+    await tester.tap(find.text('Demo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNothing);
+    expect(find.textContaining('you confirm every update yourself'), findsOneWidget);
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+    expect((calls.firstWhere((c) => c.method == 'install').arguments as Map)['auto'], false);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('This is the Google Play version'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    paired = false;
+    final phone = Phone();
+    await tester.runAsync(phone.refresh);
+    await tester.pumpWidget(AppDrop(phone: phone));
+    await tester.pump();
+    expect(find.text('This is the Google Play version'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    paired = true;
+    await show(tester, release(status: 'installed', installed: true));
+    await tester.tap(find.text('Demo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNothing);
   });
 
   testWidgets('declining installs nothing', (tester) async {

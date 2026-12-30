@@ -66,7 +66,7 @@ class _AppDetailsState extends State<AppDetails> {
   @override
   Widget build(BuildContext context) {
     final failed = r.status == 'failed';
-    final canRetry = failed && r.errorCode != 'version_downgrade' && !(r.isKeyMismatch && r.isInstalled);
+    final canRetry = failed && !const ['version_downgrade', 'own_update'].contains(r.errorCode) && !(r.isKeyMismatch && r.isInstalled);
     final permissions = failed ? r.newPermissions : r.permissions;
     const strong = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0);
     return SingleChildScrollView(
@@ -123,7 +123,7 @@ class _AppDetailsState extends State<AppDetails> {
           else if (r.canOpen && !failed)
             FilledButton(style: yellowButton, onPressed: () => phone.open(r), child: const Text('Open')),
           const SizedBox(height: 10),
-          if (r.isInstalled)
+          if (r.isInstalled && !phone.isPlay)
             MergeSemantics(
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -188,6 +188,8 @@ String failureText(Release r) => switch (r.errorCode) {
   'signature_mismatch' when !r.isInstalled => 'The old version is gone. You can install this one now.',
   'signature_mismatch' =>
     'The installed app was signed with a different key. Uninstall it first, which deletes its data, or rebuild with the same key.',
+  'unseen_app' =>
+    'This app is already on the phone, signed with a different key. Uninstall it in Android settings, which deletes its data, then try again.',
   'version_downgrade' => 'A newer version is already installed. The agent has to raise the version code.',
   'canceled' => 'You closed the Android confirmation.',
   'incompatible' => 'This build does not support your phone.',
