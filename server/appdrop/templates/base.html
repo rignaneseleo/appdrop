@@ -4,24 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AppDrop</title>
+<link rel="icon" href="/static/icon.svg">
 <style>
-  :root { color-scheme: light dark; --bg:#fafafa; --card:#fff; --text:#181d27; --muted:#535862; --line:#d5d7da; --brand:#155eef; --code:#f5f5f5; --bad:#b42318; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0c0e12; --card:#13161b; --text:#f7f7f7; --muted:#94979c; --line:#373a41; --brand:#528bff; --code:#22262f; --bad:#f97066; } }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
-  main { max-width:680px; margin:0 auto; padding:32px 16px 64px; }
-  h1 { font-size:24px; margin:0 0 24px; } h2 { font-size:18px; margin:0 0 4px; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
-  p { margin:0 0 12px; color:var(--muted); }
-  button, .button { display:inline-block; font:600 15px/1 system-ui, sans-serif; background:var(--brand); color:#fff; border:0; border-radius:8px; padding:13px 16px; cursor:pointer; text-decoration:none; }
-  button.plain { background:none; color:var(--bad); padding:8px; }
-  input { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:9px 12px; width:100%; margin-bottom:12px; }
-  pre { background:var(--code); border-radius:8px; padding:12px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; margin:0 0 12px; }
-  ul { list-style:none; margin:0 0 12px; padding:0; } li { display:flex; justify-content:space-between; align-items:center; gap:12px; border-top:1px solid var(--line); padding:8px 0; }
-  .qr { background:#fff; display:inline-block; border-radius:8px; line-height:0; margin-bottom:12px; }
-  .error { color:var(--bad); } [hidden] { display:none !important; }
-  :focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+  @font-face { font-family:Display; src:url(/static/display.woff2) format("woff2"); font-display:swap; }
+  @font-face { font-family:Text; src:url(/static/text.woff2) format("woff2"); font-weight:300 900; font-display:swap; }
+  :root { color-scheme:light dark; --sky:#1f5be8; --hill:#1747bd; --cloud:#fff; --bg:#fff; --card:#e6eeff; --field:#fff; --text:#0b1f5c; --muted:#46558a; --line:#b9c9f0; --bad:#b3260b; --ink:#0b1f5c; --on-ink:#fff; --focus:#1747bd; }
+  @media (prefers-color-scheme:dark) { :root { --sky:#122c7d; --hill:#0a1746; --cloud:#2c4a9e; --bg:#0a0f1f; --card:#18203a; --field:#0a0f1f; --text:#f2f5ff; --muted:#b4bedc; --line:#3a4670; --bad:#ff9c87; --ink:#f2f5ff; --on-ink:#0a0f1f; --focus:#8fb1ff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 Text, system-ui, sans-serif; }
+  header { background:var(--sky); color:#fff; overflow:hidden; }
+  .scene { position:relative; max-width:680px; height:290px; margin:0 auto; padding:36px 20px; }
+  .scene svg { position:absolute; }
+  .cloud { fill:var(--cloud); }
+  .drop { right:56px; top:22px; width:150px; transform-origin:50% 0; animation:sway 5s ease-in-out infinite alternate; }
+  .hills { display:block; width:100%; height:70px; margin-top:-70px; position:relative; }
+  @keyframes sway { from { transform:rotate(-4deg); } to { transform:rotate(4deg); } }
+  @media (max-width:560px) { .scene { height:330px; } .drop { right:24px; top:92px; width:130px; } }
+  @media (prefers-reduced-motion:reduce) { .drop { animation:none; } }
+  main { max-width:680px; margin:0 auto; padding:16px 20px 64px; }
+  h1, h2 { font-family:Display, Text, system-ui, sans-serif; font-weight:400; line-height:1.1; }
+  h1 { position:relative; font-size:44px; margin:0; max-width:380px; } h2 { font-size:23px; margin:0 0 8px; }
+  section { background:var(--card); border-radius:22px; padding:22px; margin-bottom:16px; }
+  p { margin:0 0 14px; color:var(--muted); }
+  button, .button { display:inline-block; font:700 16px/1 Text, system-ui, sans-serif; background:#ffc531; color:#0b1f5c; border:0; border-radius:99px; padding:16px 22px; cursor:pointer; text-decoration:none; }
+  button:hover, .button:hover { filter:brightness(1.06); }
+  button.plain { background:none; color:var(--text); box-shadow:inset 0 0 0 2px currentColor; }
+  li button.plain { color:var(--bad); box-shadow:none; padding:12px; flex:none; }
+  input { font:inherit; color:inherit; background:var(--field); border:2px solid var(--line); border-radius:14px; padding:11px 14px; width:100%; margin-bottom:12px; }
+  input::placeholder { color:var(--muted); opacity:1; }
+  input[type=file] { border-style:dashed; margin-bottom:0; }
+  input[type=file]::file-selector-button { font:inherit; font-weight:700; color:var(--on-ink); background:var(--ink); border:0; border-radius:99px; padding:8px 16px; margin-right:12px; }
+  pre { background:var(--field); border-radius:14px; padding:14px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; margin:0 0 14px; }
+  ul { list-style:none; margin:0 0 12px; padding:0; } li { display:flex; justify-content:space-between; align-items:center; gap:12px; border-top:1px solid var(--line); padding:4px 0; }
+  form + .plain, #pairing + form { margin-top:0; } form { margin-bottom:12px; } form:last-child { margin-bottom:0; }
+  .qr { background:#fff; display:inline-block; border-radius:14px; line-height:0; margin-bottom:12px; }
+  .error { color:var(--bad); font-weight:700; } [hidden] { display:none !important; }
+  :focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
 </style>
 </head>
-<body><main>{% block body %}{% endblock %}</main></body>
+<body>
+<header>
+  <div class="scene">
+    <svg class="cloud" style="left:-90px;top:150px" width="170" height="68" viewBox="0 -8 150 68" aria-hidden="true"><path d="M20 60a20 20 0 0 1 0-40 32 32 0 0 1 60-8 24 24 0 0 1 36 14 17 17 0 0 1 14 34z"/></svg>
+    <svg class="cloud" style="right:-60px;top:70px" width="150" height="60" viewBox="0 -8 150 68" aria-hidden="true"><path d="M20 60a20 20 0 0 1 0-40 32 32 0 0 1 60-8 24 24 0 0 1 36 14 17 17 0 0 1 14 34z"/></svg>
+    <svg class="drop" viewBox="0 0 240 256" aria-hidden="true"><path d="M0,98L76,172M48,98L93,172M96,98L111,172M144,98L129,172M192,98L147,172M240,98L164,172" stroke="#fff" stroke-width="3"/><path d="M120,3Q-10,-6 0,100Q24,84 48,100Q42,-6 120,3Z" fill="#ff5a3c"/><path d="M120,3Q42,-6 48,100Q72,84 96,100Q94,-6 120,3Z" fill="#ffffff"/><path d="M120,3Q94,-6 96,100Q120,84 144,100Q146,-6 120,3Z" fill="#ff5a3c"/><path d="M120,3Q146,-6 144,100Q168,84 192,100Q198,-6 120,3Z" fill="#ffffff"/><path d="M120,3Q198,-6 192,100Q216,84 240,100Q250,-6 120,3Z" fill="#ff5a3c"/><path d="M83,168h74q8,0 8,8v72q0,8 -8,8h-74q-8,0 -8,-8v-72q0,-8 8,-8z" fill="#ffc531"/><path d="M75,236h90v12q0,8 -8,8h-74q-8,0 -8,-8z" fill="#e29a0b"/><path d="M75,182h90v5h-90z" fill="#e29a0b"/></svg>
+    <h1>{% block title %}AppDrop{% endblock %}</h1>
+  </div>
+  <svg class="hills" viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24Q90 0 200 22t200-12v60H0z" fill="var(--hill)"/><path d="M0 40q100 34 210 10t190 4v16H0z" fill="var(--bg)"/></svg>
+</header>
+<main>{% block body %}{% endblock %}</main>
+</body>
 </html>

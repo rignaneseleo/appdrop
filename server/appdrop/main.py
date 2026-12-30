@@ -3,14 +3,15 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import segno
-from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import joinedload
 
-from . import apk, connect, push, relay, releases
+from . import apk, connect, icon, push, relay, releases
 from .config import settings
 from .db import OPEN_STATUSES, Agent, Device, PairingCode, Release, UploadTicket, now
 from .guard import UploadGuard
@@ -271,6 +272,18 @@ def download_release(release_id: int, _: CurrentDevice, db: Db):
     return FileResponse(releases.apk_path(release), media_type=APK_MIME)
 
 
+@app.get("/api/device/releases/{release_id}/icon")
+def release_icon(release_id: int, _: CurrentDevice, db: Db):
+    """A small APK that holds only the app's icon, see icon.py."""
+    release = db.get(Release, release_id)
+    path = release and releases.apk_path(release)
+    db.close()
+    content = icon.pack(path) if path and path.exists() else None
+    if not content:
+        raise HTTPException(404, "There is no icon for this build")
+    return Response(content, media_type=APK_MIME)
+
+
 @app.post("/api/device/releases/{release_id}/status", status_code=204)
 def report_status(release_id: int, body: StatusReport, _: CurrentDevice, db: Db):
     releases.report(db, release_id, body.status, body.error_code, body.error)
@@ -290,4 +303,5 @@ def unpair(device: CurrentDevice, db: Db):
 if settings.serve_relay:
     app.include_router(relay.router)
 
+app.mount("/static", StaticFiles(directory=HERE / "static"))
 app.mount("/mcp", mcp_app)

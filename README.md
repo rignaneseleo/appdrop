@@ -1,12 +1,14 @@
 # AppDrop
 
+<img src="docs/drop.gif" width="760" alt="A plane flies past and drops an app, which opens a parachute and lands.">
+
 Your coding agent builds an Android app, your phone installs it. No ADB, no VPN, no cable.
 
 ```
 agent --(MCP or curl)--> your server --(push)--> your phone --> you approve --> installed
 ```
 
-<img src="docs/consent.png" width="360" alt="The phone asks whether to install Demo, sent by Claude on my VPS. It lists the permissions and has a switch to install the next updates automatically.">
+<img src="docs/screens.png" width="760" alt="Three screens. Radio hangs from a parachute, waiting for you. The phone asks whether to install it and lists its permissions. The panel of an installed app has Open, automatic updates, Share APK and Uninstall.">
 
 - **Works anywhere.** The phone and the agent only need to reach your server over HTTPS.
 - **You approve every new app**, after seeing who sent it and which permissions it wants.
@@ -49,7 +51,7 @@ Always sign builds of one app with the same key, or Android refuses the update. 
 2. **Updates:** silent if you left "Install its next updates automatically" on. AppDrop asks again if an update wants new permissions or comes from another agent.
 3. **Apps installed another way** (Play, ADB) need Android's dialog once more. After that, AppDrop is their installer.
 
-The app keeps a history of every build and what happened to it. The share button sends an APK as a file. It is there while the phone has that version installed, or while the build waits on the server.
+The app keeps a history of every build and what happened to it. Tap an app in the list to open it, share it, uninstall it or change its automatic updates. **Share APK** sends the build as a file. It is there while the phone has that version installed, or while the build waits on the server.
 
 Android decides whether an update can be silent. The app must target a recent SDK: 31 or later on Android 14, 33 or later on Android 15. If not, you get a notification to confirm.
 
@@ -123,4 +125,4 @@ Release builds are signed with the key in `app/android/key.properties` (`storeFi
 
 ## License
 
-[MIT](LICENSE). Icons by [Lucide](https://lucide.dev), under [their license](app/assets/icons/LICENSE).
+[MIT](LICENSE). Icons by [Lucide](https://lucide.dev), under [their license](app/assets/icons/LICENSE). Fonts: [Bagel Fat One](app/assets/fonts/BagelFatOne-OFL.txt) (reduced to Latin letters) and [Figtree](app/assets/fonts/Figtree-OFL.txt), under the SIL Open Font License. The server's web pages use smaller copies of both, from `server/appdrop/static`.

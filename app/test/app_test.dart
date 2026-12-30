@@ -4,6 +4,7 @@ import 'package:appdrop/home.dart';
 import 'package:appdrop/main.dart';
 import 'package:appdrop/phone.dart';
 import 'package:appdrop/review.dart';
+import 'package:appdrop/sky.dart';
 import 'package:appdrop/ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,7 @@ Map<String, dynamic> release({
   'permissions': newPermissions,
   'new_permissions': newPermissions,
   'cert_sha256': 'ab' * 32,
+  'sha256': '$id' * 64,
   'size': 1048576,
   'note': 'Fix login',
   'status': status,
@@ -49,14 +51,18 @@ void main() {
   var releases = <Map<String, dynamic>>[];
   var history = <Map<String, dynamic>>[];
   var paired = true;
+  Uint8List? icon;
   String? offer;
   String? nativeLink;
 
   setUp(() {
-    TestWidgetsFlutterBinding.ensureInitialized();
+    // The scenes move for as long as they are on screen, so pumpAndSettle needs them still.
+    TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
     calls.clear();
     paired = true;
     offer = nativeLink = null;
+    icon = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('appdrop'),
       (call) async {
@@ -76,6 +82,7 @@ void main() {
             ],
           }),
           'history' => jsonEncode({'releases': history}),
+          'icon' => icon,
           'connectCode' => 'K7PM-42MX',
           'checkOffer' => (nativeLink = offer) != null,
           'takePairLink' => () {
@@ -138,6 +145,7 @@ void main() {
     expect(find.text('K7PM-42MX'), findsOneWidget);
     expect(find.text('Turn on notifications'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Open in Claude'));
     await tester.tap(find.text('Open in Claude'));
     await tester.pump();
     final link = Uri.parse(calls.firstWhere((c) => c.method == 'browse').arguments['url'] as String);
@@ -195,8 +203,71 @@ void main() {
     expect(calls.map((c) => c.method), isNot(contains('install')));
   });
 
+  testWidgets('a build drops from the plane and lands once it is installed', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures();
+    releases = [release()];
+    final phone = Phone();
+    await tester.runAsync(phone.refresh);
+    await tester.pumpWidget(AppDrop(phone: phone));
+    final plane = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is PlanePainter);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(plane, findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(plane, findsNothing);
+    expect(find.text('Waiting for you'), findsOneWidget);
+
+    releases = [release(status: 'installed', installed: true)];
+    await tester.runAsync(phone.refresh);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(find.text('Landed'), findsOneWidget);
+    expect(find.text('Waiting for you'), findsNothing);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the icon of the app replaces its letter', (tester) async {
+    await show(tester, release());
+    expect(find.text('D'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    icon = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGOQj37xHwAEYQJipArP9wAAAABJRU5ErkJggg==',
+    );
+    await show(tester, release());
+    // Images are decoded outside of the test's clock.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('D'), findsNothing);
+  });
+
+  testWidgets('a tap on an app opens its details, and uninstalling closes them', (tester) async {
+    await show(tester, release(status: 'installed', installed: true, auto: true));
+    expect(find.byType(Switch), findsNothing);
+    await tester.tap(find.text('Demo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Version 1.1'), findsOneWidget);
+    expect(find.text('Fix login'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(calls.lastWhere((c) => c.method == 'setAuto').arguments, {'package': 'com.example.demo', 'agent': null});
+
+    releases = [release(status: 'installed')];
+    await tester.tap(find.text('Uninstall'));
+    await tester.pumpAndSettle();
+    expect(calls.lastWhere((c) => c.method == 'uninstall').arguments, {'package': 'com.example.demo'});
+    expect(find.byType(Switch), findsNothing);
+    expect(find.text('Demo'), findsNothing);
+    expect(find.text('No apps here now'), findsOneWidget);
+  });
+
   testWidgets('a signature mismatch offers to uninstall', (tester) async {
     await show(tester, release(status: 'failed', installed: true, errorCode: 'signature_mismatch'));
+    await tester.tap(find.text('Demo'));
+    await tester.pumpAndSettle();
     expect(find.text('Uninstall old version'), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
   });
@@ -224,10 +295,14 @@ void main() {
 
   testWidgets('share sends the release, and is hidden without a file', (tester) async {
     await show(tester, release(status: 'installed', installed: true));
-    expect(find.byTooltip('Share APK'), findsNothing);
+    await tester.tap(find.text('Demo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share APK'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await show(tester, release(status: 'installed', installed: true, canShare: true));
-    await tester.tap(find.byTooltip('Share APK'));
+    await tester.tap(find.text('Demo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share APK'));
     await tester.pumpAndSettle();
     final args = calls.firstWhere((c) => c.method == 'share').arguments as Map;
     expect((jsonDecode(args['release'] as String) as Map)['id'], 7);
