@@ -36,6 +36,7 @@ class Release {
       permissions = (json['permissions'] as List).cast<String>(),
       newPermissions = (json['new_permissions'] as List).cast<String>(),
       certSha256 = json['cert_sha256'] as String,
+      sha256 = json['sha256'] as String,
       size = json['size'] as int,
       note = json['note'] as String,
       status = json['status'] as String,
@@ -60,6 +61,7 @@ class Release {
   final List<String> permissions;
   final List<String> newPermissions;
   final String certSha256;
+  final String sha256;
   final int size;
   final String note;
   final String status;
@@ -74,7 +76,13 @@ class Release {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  String get sizeText => size < 1048576 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB';
+
   bool get isUpdate => isInstalled;
+  bool get isKeyMismatch => errorCode == 'signature_mismatch';
+
+  /// Worth a place on the home screen: on the phone, or needs attention.
+  bool get isOnList => isInstalled || status == 'failed';
   bool get isOpen => status == 'pending' || status == 'installing';
 }
 
@@ -168,6 +176,24 @@ class Phone extends ChangeNotifier {
     final data = jsonDecode((await _channel.invokeMethod<String>('history'))!) as Map<String, dynamic>;
     return [for (final r in data['releases'] as List) Release(r as Map<String, dynamic>)];
   }
+
+  final _icons = <String, Uint8List>{};
+  final _loadingIcons = <String, Future<Uint8List?>>{};
+
+  Uint8List? knownIcon(Release r) => _icons[r.sha256];
+
+  /// The app's icon as a square PNG, or null. Asks again next time if there was none.
+  Future<Uint8List?> icon(Release r) => _loadingIcons[r.sha256] ??= () async {
+    try {
+      final icon = await _channel.invokeMethod<Uint8List>('icon', {'release': jsonEncode(r.json)});
+      if (icon != null) _icons[r.sha256] = icon;
+      return icon;
+    } on PlatformException {
+      return null; // offline: a letter does for now
+    } finally {
+      _loadingIcons.remove(r.sha256)?.ignore();
+    }
+  }();
 
   /// Opens Android's share sheet with the APK file. Downloads it first if the phone does not have it.
   Future<String?> share(Release r) async {

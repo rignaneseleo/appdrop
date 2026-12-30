@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'phone.dart';
+import 'sky.dart';
 import 'ui.dart';
 
 const guideUrl = 'https://raw.githubusercontent.com/rignaneseleo/appdrop/main/AGENT_SETUP.md';
@@ -99,106 +100,189 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final state = phone.state!;
+    final sky = Sky.of(context);
+    final code = _code;
+    final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 40, 20, 24),
-          children: [
-            Text(
-              'Connect your agent',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Text('You do this once. Then the apps your agent builds arrive here.', style: context.muted),
-            const SizedBox(height: 24),
-            if (!state.canNotify)
-              SetupPanel(
-                icon: 'bell',
-                title: 'Turn on notifications',
-                text: 'So you know when a new build is ready.',
-                action: 'Allow',
-                onTap: phone.allowNotifications,
-              ),
-            if (!state.canInstall)
-              SetupPanel(
-                icon: 'shield_tick',
-                title: 'Allow installs from AppDrop',
-                text: 'Android needs this once. You still approve every new app.',
-                action: 'Open settings',
-                onTap: phone.allowInstalls,
-              ),
-            Panel(
-              accent: context.colors.primary,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Your phone code', style: context.title),
-                  const SizedBox(height: 12),
-                  if (_code == null)
-                    Text(_error == null ? 'Getting a code…' : 'No code yet. Trying again…', style: context.muted)
-                  else ...[
-                    SelectableText(
-                      _code!,
-                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 2,
-                        color: context.colors.primary,
+      backgroundColor: sky.night,
+      body: OnSky(
+        child: ColoredBox(
+          color: sky.sky,
+          child: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropScene(
+                        // The plane comes when there is a code to deliver.
+                        key: ValueKey(code == null),
+                        plane: code != null,
+                        top: top + 104,
+                        chuteWidth: 250,
+                        cargoSize: const Size(270, 104),
+                        hills: false,
+                        leftCloud: top + 170,
+                        cargo: CrateBox(
+                          size: const Size(270, 104),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 14, 12, 18),
+                            child: FittedBox(
+                              child: Column(
+                                children: [
+                                  Text(
+                                    code != null
+                                        ? 'Your phone code'
+                                        : _error == null
+                                        ? 'Getting a code…'
+                                        : 'No code yet. Trying again…',
+                                    style: const TextStyle(
+                                      color: Sky.navy,
+                                      fontSize: 15,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (code != null) Text(code, style: display(43, color: Sky.navy)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(24, top + 24, 24, 0),
+                          child: SizedBox(
+                            height: 372,
+                            width: double.infinity,
+                            child: Semantics(header: true, child: Text('Connect your agent', style: display(32))),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Send the setup prompt to the agent on your server. It already contains this code.',
-                      style: context.muted,
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: () async {
-                        final error = await phone.browse(claudeUrl(_code!));
-                        if (mounted && error != null) setState(() => _error = error);
-                      },
-                      child: const Text('Open in Claude'),
-                    ),
-                    const SizedBox(height: 8),
-                    Text('Choose your server there. It must be running "claude remote-control".', style: context.muted),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: setupPrompt(_code!)));
-                        if (mounted) setState(() => _copied = true);
-                      },
-                      child: Text(_copied ? 'Copied' : 'Copy the prompt instead'),
-                    ),
-                    const SizedBox(height: 16),
-                    const LinearProgressIndicator(),
-                    const SizedBox(height: 8),
-                    Text('Waiting for your agent. You can leave this screen.', style: context.muted),
-                  ],
-                ],
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (!state.canNotify)
+                              SetupPanel(
+                                icon: 'bell',
+                                title: 'Turn on notifications',
+                                text: 'So you know when a new build is ready.',
+                                action: 'Allow',
+                                onTap: phone.allowNotifications,
+                              ),
+                            if (!state.canInstall)
+                              SetupPanel(
+                                icon: 'shield_tick',
+                                title: 'Allow installs from AppDrop',
+                                text: 'Android needs this once. You still approve every new app.',
+                                action: 'Open settings',
+                                onTap: phone.allowInstalls,
+                              ),
+                            if (code != null) ...[
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Send the setup prompt to the agent on your server. It already contains this code.',
+                                style: TextStyle(fontSize: 17, height: 1.35, fontWeight: FontWeight.w600),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 16),
+                              FilledButton(
+                                style: whiteButton,
+                                onPressed: () async {
+                                  final error = await phone.browse(claudeUrl(code));
+                                  if (mounted && error != null) setState(() => _error = error);
+                                },
+                                child: const Text('Open in Claude'),
+                              ),
+                              const SizedBox(height: 10),
+                              OutlinedButton(
+                                style: skyOutlined,
+                                onPressed: () async {
+                                  await Clipboard.setData(ClipboardData(text: setupPrompt(code)));
+                                  if (mounted) setState(() => _copied = true);
+                                },
+                                child: Text(_copied ? 'Copied' : 'Copy the prompt instead'),
+                              ),
+                              const SizedBox(height: 10),
+                              const Text(
+                                'In Claude, choose your server. It must be running "claude remote-control".',
+                                style: TextStyle(fontSize: 14, height: 1.4),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                            if (_error != null) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                _error!,
+                                style: const TextStyle(color: Sky.yellow, fontWeight: FontWeight.w700),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      CustomPaint(
+                        painter: HillPainter(back: sky.hill, front: sky.night),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(24, 62, 24, 12 + MediaQuery.paddingOf(context).bottom),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (code != null)
+                                const Text(
+                                  'Waiting for your agent.\nYou can leave this screen.',
+                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                                  textAlign: TextAlign.center,
+                                ),
+                              if (!_typing)
+                                TextButton(
+                                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                                  onPressed: () => setState(() => _typing = true),
+                                  child: const Text(
+                                    'Use a pairing link instead',
+                                    style: TextStyle(
+                                      decoration: TextDecoration.underline,
+                                      decorationColor: Colors.white,
+                                    ),
+                                  ),
+                                )
+                              else ...[
+                                const SizedBox(height: 16),
+                                TextField(
+                                  controller: _link,
+                                  autofocus: true,
+                                  keyboardType: TextInputType.url,
+                                  autocorrect: false,
+                                  style: const TextStyle(color: Sky.navy),
+                                  decoration: InputDecoration(
+                                    hintText: 'Pairing link from your server page',
+                                    hintStyle: const TextStyle(color: Color(0xFF46558A)),
+                                    filled: true,
+                                    fillColor: Colors.white,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                  ),
+                                  onSubmitted: (_) => _openLink(),
+                                ),
+                                const SizedBox(height: 12),
+                                FilledButton(style: yellowButton, onPressed: _openLink, child: const Text('Continue')),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(_error!, style: TextStyle(color: context.colors.error)),
-              ),
-            if (!_typing)
-              TextButton(
-                onPressed: () => setState(() => _typing = true),
-                child: const Text('Use a pairing link instead'),
-              )
-            else ...[
-              const SizedBox(height: 8),
-              TextField(
-                controller: _link,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: const InputDecoration(labelText: 'Pairing link from your server page'),
-                onSubmitted: (_) => _openLink(),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(onPressed: _openLink, child: const Text('Continue')),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -238,46 +322,60 @@ class _ConfirmPageState extends State<ConfirmPage> {
   @override
   Widget build(BuildContext context) {
     final target = parsePairLink(phone.pairLink);
+    final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 48, 20, 20),
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: UIcon('phone', size: 36, color: context.colors.primary),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Connect to this server?',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            if (target == null)
-              Text('This link is not a valid pairing link. The server must use HTTPS.', style: context.muted)
-            else ...[
-              Text(Uri.parse(target.server).authority, style: context.title),
-              const SizedBox(height: 8),
-              Text(
-                phone.state!.paired
-                    ? 'This phone is already connected to ${Uri.parse(phone.state!.server!).authority}. Continuing replaces that server.'
-                    : 'Its agents will be able to ask you to install apps. Continue only if this server is yours.',
-                style: context.muted,
+      body: ListView(
+        padding: EdgeInsets.only(bottom: 20 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          OnSky(
+            child: CustomPaint(
+              painter: SkyPainter(Sky.of(context), right: top + 40, left: top + 140),
+              child: Padding(
+                padding: EdgeInsets.only(top: top + 70, bottom: 84),
+                child: const Center(
+                  child: CustomPaint(size: Size(230, 101), painter: PlanePainter()),
+                ),
               ),
-            ],
-            if (_error != null) ...[
-              const SizedBox(height: 16),
-              Text(_error!, style: TextStyle(color: context.colors.error)),
-            ],
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: target == null || _busy ? null : () => _connect(target),
-              child: Text(_busy ? 'Connecting…' : 'Connect'),
             ),
-            const SizedBox(height: 8),
-            TextButton(onPressed: _busy ? null : phone.declinePairLink, child: const Text('Cancel')),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text('Connect to this server?', style: display(32, color: context.colors.onSurface)),
+                ),
+                const SizedBox(height: 12),
+                if (target == null)
+                  Text('This link is not a valid pairing link. The server must use HTTPS.', style: context.muted)
+                else ...[
+                  Text(Uri.parse(target.server).authority, style: context.title),
+                  const SizedBox(height: 8),
+                  Text(
+                    phone.state!.paired
+                        ? 'This phone is already connected to ${Uri.parse(phone.state!.server!).authority}. Continuing replaces that server.'
+                        : 'Its agents will be able to ask you to install apps. Continue only if this server is yours.',
+                    style: context.muted,
+                  ),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 16),
+                  Text(_error!, style: TextStyle(color: context.colors.error)),
+                ],
+                const SizedBox(height: 28),
+                FilledButton(
+                  style: yellowButton,
+                  onPressed: target == null || _busy ? null : () => _connect(target),
+                  child: Text(_busy ? 'Connecting…' : 'Connect'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(onPressed: _busy ? null : phone.declinePairLink, child: const Text('Cancel')),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,7 +1,9 @@
 import hashlib
+import io
 import json
 import threading
 import time
+import zipfile
 
 from conftest import ADMIN, FIXTURES, pair
 from sqlalchemy import text
@@ -239,3 +241,19 @@ def test_pages_and_app_download(client):
     assert client.get("/app.apk").content == (FIXTURES / "demo-v1.apk").read_bytes()
     assert "Download the app" in client.get("/pair").text
     assert client.get("/healthz").json() == {"ok": True}
+
+
+def test_the_phone_gets_the_icon_of_a_build_that_is_not_installed(client, phone, agent, upload):
+    release_id = upload("demo-v6-icon.apk").json()["id"]
+    url = f"/api/device/releases/{release_id}/icon"
+    assert client.get(url).status_code == 401
+    r = client.get(url, headers=phone)
+    assert r.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        # The icon, and the layer it points to.
+        assert sorted(z.namelist()) == ["AndroidManifest.xml", "res/drawable/check.xml", "res/drawable/icon.xml", "resources.arsc"]
+        assert z.getinfo("resources.arsc").compress_type == zipfile.ZIP_STORED
+
+    # No icon in the app, and no APK any more.
+    assert client.get(f"/api/device/releases/{upload('demo-v1.apk').json()['id']}/icon", headers=phone).status_code == 404
+    assert client.get(url, headers=phone).status_code == 404

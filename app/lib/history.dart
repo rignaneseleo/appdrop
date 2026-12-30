@@ -1,9 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'home.dart';
+import 'app_details.dart';
+import 'app_icon.dart';
 import 'phone.dart';
 import 'share.dart';
+import 'sky.dart';
 import 'ui.dart';
 
 /// Every build the agents sent, newest first, with what happened to it.
@@ -62,41 +64,88 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     final releases = _releases;
+    final sky = Sky.of(context);
     final rows = <Widget>[];
     String? day;
+    var night = false;
     for (final (i, r) in (releases ?? const <Release>[]).indexed) {
       final d = _day(context, r.updatedAt);
-      if (d != day) rows.add(Heading(day = d));
-      rows.add(_Entry(phone: widget.phone, release: r, previous: _previousInstall(releases!, i)));
-    }
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const UIcon('arrow_left'),
-          onPressed: () => Navigator.pop(context),
+      if (d != day) {
+        // The newest day is in daylight, the older ones are in the night below it.
+        if (day != null && !night) {
+          night = true;
+          rows.add(
+            _Band(
+              color: sky.sky,
+              child: CustomPaint(
+                size: const Size(double.infinity, 64),
+                painter: HillPainter(back: sky.hill, front: sky.night),
+              ),
+            ),
+          );
+        }
+        rows.add(
+          _Band(
+            color: night ? sky.night : sky.sky,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(24, night ? 8 : 4, 24, 14),
+              child: Semantics(
+                header: true,
+                child: Text(d, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+        );
+        day = d;
+      }
+      final next = i + 1 < releases!.length ? releases[i + 1] : null;
+      rows.add(
+        _Band(
+          color: night ? sky.night : sky.sky,
+          child: _Entry(
+            phone: widget.phone,
+            release: r,
+            previous: _previousInstall(releases, i),
+            linked: next != null && _day(context, next.updatedAt) == d,
+          ),
         ),
-        title: const Text('History', style: TextStyle(fontWeight: FontWeight.w600)),
+      );
+    }
+    Widget message(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(32, 72, 32, 0),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        textAlign: TextAlign.center,
       ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-          children: [
-            if (_error != null) Panel(child: Text(_error!)),
-            if (releases == null && _error == null)
-              const Padding(
-                padding: EdgeInsets.only(top: 72),
-                child: Center(child: CircularProgressIndicator()),
+    );
+    return Scaffold(
+      backgroundColor: night ? sky.night : sky.sky,
+      body: OnSky(
+        child: RefreshIndicator(
+          edgeOffset: MediaQuery.paddingOf(context).top,
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
+            children: [
+              CustomPaint(
+                painter: SkyPainter(sky, right: MediaQuery.paddingOf(context).top + 14, hills: false),
+                child: Padding(
+                  padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: 24),
+                  child: const SkyBar('History', back: true),
+                ),
               ),
-            if (releases != null && releases.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 72),
-                child: Text('No builds yet', style: context.muted, textAlign: TextAlign.center),
-              ),
-            ...rows,
-          ],
+              if (_error != null) message(_error!),
+              if (releases == null && _error == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 72),
+                  child: Center(child: CircularProgressIndicator(color: Colors.white)),
+                ),
+              if (releases != null && releases.isEmpty) message('No builds yet'),
+              ...rows,
+            ],
+          ),
         ),
       ),
     );
@@ -104,49 +153,95 @@ class _HistoryPageState extends State<HistoryPage> {
 }
 
 class _Entry extends StatelessWidget {
-  const _Entry({required this.phone, required this.release, required this.previous});
+  const _Entry({required this.phone, required this.release, required this.previous, required this.linked});
   final Phone phone;
   final Release release;
   final Release? previous;
 
+  /// Draws the dotted line down to the next build of the same day.
+  final bool linked;
+
   @override
   Widget build(BuildContext context) {
     final r = release;
-    final (icon, color) = switch (r.status) {
-      'installed' => ('package_check', context.colors.primary),
-      'failed' => ('package_x', context.colors.error),
-      _ => ('package', context.colors.onSurfaceVariant),
+    final look = switch (r.status) {
+      'installed' => CrateLook.landed,
+      'failed' => CrateLook.failed,
+      'pending' || 'installing' => CrateLook.waiting,
+      _ => CrateLook.past,
     };
     final sent = _day(context, r.createdAt) == _day(context, r.updatedAt)
         ? _time(context, r.createdAt)
-        : '${_day(context, r.createdAt)}, ${_time(context, r.createdAt)}';
-    return Panel(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          UIcon(icon, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${r.label} ${r.versionName}', style: context.title),
-                const SizedBox(height: 2),
-                Text(r.isOpen ? outcome(r, previous) : '${outcome(r, previous)}, ${_time(context, r.updatedAt)}'),
-                Text('Dropped by ${r.agent.name}, $sent', style: context.muted),
-                if (r.status == 'failed') ...[const SizedBox(height: 6), Text(failureText(r), style: context.muted)],
-                if (r.note.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(r.note, style: context.muted, maxLines: 3, overflow: TextOverflow.ellipsis),
+        : dayAndTime(context, r.createdAt);
+    const small = TextStyle(fontSize: 14, height: 1.4);
+    return CustomPaint(
+      painter: linked ? const _TrailPainter() : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 4, 26),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppIcon(phone, r, size: 50, look: look),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${r.label} ${r.versionName}', style: display(20)),
+                  const SizedBox(height: 3),
+                  Text(
+                    r.isOpen ? outcome(r, previous) : '${outcome(r, previous)}, ${_time(context, r.updatedAt)}',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                  Text('Dropped by ${r.agent.name}, $sent', style: small),
+                  if (r.status == 'failed') Text(failureText(r), style: small),
+                  if (r.note.isNotEmpty) Text(r.note, style: small, maxLines: 3, overflow: TextOverflow.ellipsis),
                 ],
-              ],
+              ),
             ),
-          ),
-          ShareButton(phone: phone, release: r),
-        ],
+            ShareButton(phone: phone, release: r, color: Colors.white),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// A strip of sky. One pixel taller than its child, so no gap shows between two of them.
+class _Band extends StatelessWidget {
+  const _Band({required this.color, required this.child});
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _BandPainter(color), child: child);
+}
+
+class _BandPainter extends CustomPainter {
+  const _BandPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height + 1), Paint()..color = color);
+
+  @override
+  bool shouldRepaint(_BandPainter old) => old.color != color;
+}
+
+class _TrailPainter extends CustomPainter {
+  const _TrailPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dot = Paint()..color = Colors.white;
+    for (var y = 60.0; y < size.height - 6; y += 10) {
+      canvas.drawCircle(Offset(49, y), 1.5, dot);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TrailPainter old) => false;
 }
 
 String outcome(Release r, Release? previous) => switch (r.status) {
@@ -166,6 +261,8 @@ Release? _previousInstall(List<Release> releases, int index) {
   }
   return null;
 }
+
+String dayAndTime(BuildContext context, DateTime t) => '${_day(context, t)}, ${_time(context, t)}';
 
 String _day(BuildContext context, DateTime t) {
   final now = DateTime.now();

@@ -3,8 +3,12 @@ package com.leorigna.appdrop
 import android.Manifest
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -15,6 +19,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executor
@@ -26,9 +31,15 @@ class MainActivity : FlutterActivity() {
 
     // Apart from io, because sharing can include a long download.
     private val sharing = Executors.newSingleThreadExecutor()
+    private val icons = Executors.newSingleThreadExecutor()
     private val store by lazy { Store(applicationContext) }
     private val installer by lazy { Installer(applicationContext) }
     private var resumed = false
+
+    /** Android removes an app after its dialog has closed, so coming back to this screen is too early to look. */
+    private val removed = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = notifyChanged()
+    }
     @Volatile private var pairLink: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -37,6 +48,7 @@ class MainActivity : FlutterActivity() {
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "appdrop")
         channel.setMethodCallHandler(::handle)
         current = WeakReference(this)
+        registerReceiver(removed, IntentFilter(Intent.ACTION_PACKAGE_REMOVED).apply { addDataScheme("package") })
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -59,8 +71,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(removed)
         io.shutdown()
         sharing.shutdown()
+        icons.shutdown()
         super.onDestroy()
     }
 
@@ -81,6 +95,11 @@ class MainActivity : FlutterActivity() {
             }
             "sync" -> background(result) { describe(Sync.run(applicationContext)).toString() }
             "history" -> background(result) { describe(history()).toString() }
+            "icon" -> background(result, icons) {
+                Icons(applicationContext).load(JSONObject(call.argument<String>("release")!!))?.let { icon ->
+                    ByteArrayOutputStream().also { icon.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                }
+            }
             "share" -> background(result, sharing) {
                 val release = JSONObject(call.argument<String>("release")!!)
                 val intent = Sharing(applicationContext).prepare(release)

@@ -1,7 +1,7 @@
 name: appdrop
 description: Installs the apps your agents build.
 publish_to: none
-version: 0.4.0+8
+version: 0.5.1+10
 
 environment:
   sdk: ^3.8.0
@@ -21,3 +21,10 @@ flutter:
   uses-material-design: false
   assets:
     - assets/icons/
+  fonts:
+    - family: BagelFatOne
+      fonts:
+        - asset: assets/fonts/BagelFatOne.ttf
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree.ttf

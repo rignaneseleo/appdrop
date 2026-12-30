@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block body %}
-<h1>AppDrop</h1>
 <p id="error" class="error" role="alert" hidden></p>
 <section id="login">
   <h2>Sign in</h2>
@@ -27,7 +26,7 @@
     <ul id="agents"></ul>
     <form id="agent-form"><input id="agent-name" aria-label="Agent name" placeholder="Claude on my VPS" maxlength="60" required><button>Add agent</button></form>
     <div id="created" hidden>
-      <p style="margin-top:20px">Run this once on the agent's machine. The token is shown only now.</p>
+      <p>Run this once on the agent's machine. The token is shown only now.</p>
       <pre id="command"></pre>
       <p>Then add this to its CLAUDE.md, so it delivers every build by itself:</p>
       <pre>After building an Android app I should try, deliver it with the appdrop MCP server: call deploy_apk, run the command it returns, then call get_deploy_status. Keep the same signing key for each app and never lower versionCode.</pre>

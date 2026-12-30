@@ -27,6 +27,8 @@ object Notifications {
         val verb = if (Installer(context).installed(r.getString("package_name")) == null) "install" else "update"
         val agent = r.getJSONObject("agent").getString("name")
         val text = r.getString("note").ifBlank { "Version ${r.getString("version_name")}. Tap to review." }
+        // Gets the icon from the server, so that it is there for this and the next notifications.
+        runCatching { Icons(context).load(r) }
         post(context, r, REQUESTS, "$agent wants to $verb ${r.getString("label")}", text, openApp(context))
     }
 
@@ -72,6 +74,7 @@ object Notifications {
     private fun post(c: Context, r: JSONObject, channel: String, title: String, text: String, tap: PendingIntent) {
         val n = Notification.Builder(c, channel)
             .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(Icons(c).local(r))
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))

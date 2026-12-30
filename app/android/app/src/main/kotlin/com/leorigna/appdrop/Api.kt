@@ -71,6 +71,17 @@ class Api(private val server: String, private val token: String?) {
         }
     }
 
+    fun downloadIcon(releaseId: Int, target: File) {
+        val c = open("GET", "/api/device/releases/$releaseId/icon")
+        try {
+            check(c)
+            if (c.contentLengthLong > Icons.MAX_BYTES) throw IOException("The icon is too large.")
+            c.inputStream.use { input -> target.outputStream().use { input.copyTo(it) } }
+        } finally {
+            c.disconnect()
+        }
+    }
+
     private fun open(method: String, path: String): HttpURLConnection =
         (URL(server + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
