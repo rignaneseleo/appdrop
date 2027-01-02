@@ -25,6 +25,8 @@ About 5 minutes, once. You need an Android phone (12 or later) and an agent on a
 
    <img src="docs/app-qr.svg" width="180" alt="QR code to download appdrop.apk">
 
+   It is also on [Google Play](https://play.google.com/store/apps/details?id=com.leorigna.appdrop), but that version asks you to confirm every update. The two are signed with different keys, so one can't be installed over the other. To switch, uninstall the first and set up your phone again.
+
 2. **On your computer,** paste this to your agent with your code:
 
    ```
